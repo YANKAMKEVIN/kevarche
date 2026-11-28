@@ -39,7 +39,7 @@ export function checksum(text: string): string {
 
 export function serialize(w: World, now = Date.now()): string {
   w.syncRng();
-  const data: Record<string, unknown> = { ...w.s, visitors: [] };
+  const data: Record<string, unknown> = { ...w.s };
   for (const k of GRIDS) data[k] = bytesToB64(w.s[k]);
   const json = JSON.stringify(data);
   const env: Envelope = { app: 'kevarche', v: SAVE_VERSION, sum: checksum(json), savedAt: now, data: JSON.parse(json) as Record<string, unknown> };
@@ -122,10 +122,12 @@ function sanitize(d: Record<string, unknown>): GameState {
   }
   const staff = arr<StaffMember>(d.staff).filter((m) => m && STAFF_ROLES.includes(m.role));
   for (const m of staff) {
-    m.goal = -1;
-    m.task = 0;
-    m.busy = 0;
+    m.goal = num(m.goal, -1);
+    m.next = num(m.next, -1);
+    m.task = num(m.task, 0);
+    m.busy = num(m.busy, 0);
   }
+  const visitors = arr<GameState['visitors'][number]>(d.visitors).filter((v) => v && Number.isFinite(v.x) && Number.isFinite(v.y) && Array.isArray(v.seen));
   const research = (d.research ?? {}) as { current?: unknown; progress?: unknown; done?: unknown };
   const done = arr<string>(research.done).filter((r) => r in RESEARCH);
   const goalsDone = sc.goals.map((_, i) => arr<boolean>(d.goalsDone)[i] === true);
@@ -147,7 +149,7 @@ function sanitize(d: Record<string, unknown>): GameState {
     enclosures,
     items,
     animals,
-    visitors: [],
+    visitors,
     staff,
     money: num(d.money, 0),
     pc: num(d.pc, 0),

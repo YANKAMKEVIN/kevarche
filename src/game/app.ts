@@ -1,0 +1,316 @@
+import { Audio } from '../audio/audio';
+import { botStep } from '../core/bot';
+import * as C from '../core/commands';
+import { TICKS_PER_DAY, TICKS_PER_SECOND } from '../core/constants';
+import { loadFromSlot, loadProgress, saveProgress, saveToSlot, SaveError, type Slot } from '../core/save';
+import { medalFor } from '../core/objectives';
+import { newGame, runDays, tick } from '../core/sim';
+import { World } from '../core/world';
+import { Renderer } from '../render/renderer';
+import { $ } from '../ui/dom';
+import { Hud } from '../ui/hud';
+import { Panels } from '../ui/panels';
+import { Screens } from '../ui/screens';
+import { Toolbar } from '../ui/toolbar';
+import { safeStore } from './storage';
+import { bindInput } from './input';
+import { ToolController } from './tools';
+
+const SPEEDS = [0, 1, 3, 8];
+
+/** Chef d'orchestre : boucle de jeu, écrans, entrées, sauvegardes. */
+export class App {
+  world: World;
+  readonly renderer: Renderer;
+  readonly audio = new Audio();
+  readonly store = safeStore();
+  readonly hud = new Hud();
+  readonly toolbar: Toolbar;
+  readonly panels: Panels;
+  readonly screens: Screens;
+  readonly tools: ToolController;
+  speed = 1;
+  playing = false;
+  autoplay = false;
+  private acc = 0;
+  private last = 0;
+  private lastDay = -1;
+  private uiTimer = 0;
+  private demo = true;
+  private endShown = false;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.renderer = new Renderer(canvas);
+    this.world = this.demoWorld();
+    this.tools = new ToolController(() => this.world);
+    this.toolbar = new Toolbar(() => this.world);
+    this.panels = new Panels(() => this.world);
+    this.screens = new Screens(this.store, () => loadProgress(this.store));
+    const ui = $('#ui');
+    ui.append(this.hud.root, this.panels.root, this.toolbar.root, this.screens.root);
+    this.audio.setMuted(this.store.getItem('kevarche.muted') === '1');
+    this.hud.setMuted(this.audio.muted);
+    this.wire();
+    bindInput(canvas, this.renderer.cam, {
+      toolActive: () => this.playing && this.tools.active,
+      down: (x, y) => this.tools.down(this.cell(x, y)),
+      move: (x, y) => this.tools.move(this.cell(x, y)),
+      up: (x, y) => this.tools.up(this.cell(x, y)),
+      tap: (x, y) => this.tap(x, y),
+      hover: (x, y) => this.hover(x, y),
+      key: (k) => this.key(k),
+    });
+    window.addEventListener('resize', () => this.renderer.resize());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && this.playing) this.save('auto');
+    });
+    this.renderer.resize();
+    this.renderer.attach(this.world);
+    this.renderer.cam.zoom *= 1.6;
+    this.screens.title();
+    requestAnimationFrame((t) => this.frame(t));
+  }
+
+  /** Réserve de démonstration derrière l'écran titre (jouée par le bot). */
+  private demoWorld(): World {
+    const w = newGame('okavi', 2026, 'Kevarche');
+    runDays(w, 9, botStep);
+    return w;
+  }
+
+  private wire(): void {
+    this.hud.onSpeed = (s) => this.setSpeed(s);
+    this.hud.onMenu = () => {
+      this.setSpeed(0);
+      this.screens.pause();
+    };
+    this.hud.onMute = () => {
+      this.audio.setMuted(!this.audio.muted);
+      this.store.setItem('kevarche.muted', this.audio.muted ? '1' : '0');
+      this.hud.setMuted(this.audio.muted);
+    };
+    this.hud.onRescue = () => this.panels.open({ kind: 'rescue' });
+    this.hud.onDeclineRescue = () => this.result(C.declineRescue(this.world));
+    this.toolbar.onTool = (t) => {
+      this.tools.set(t);
+      this.renderer.showGrid = t.kind !== 'inspect';
+      if (t.kind !== 'inspect') this.panels.close();
+      this.audio.click();
+    };
+    this.toolbar.onPanel = (c) => {
+      if (c === 'personnel' || c === 'recherche' || c === 'finances') this.panels.open({ kind: c });
+      this.audio.click();
+    };
+    this.panels.onResult = (r, ok) => this.result(r, ok);
+    this.panels.onClose = () => {
+      this.renderer.selectedEnc = 0;
+      this.renderer.selectedAnimal = 0;
+    };
+    this.tools.onError = (m) => {
+      this.hud.toast(m, 'mauvais');
+      this.audio.error();
+    };
+    this.tools.onDone = () => this.audio.build();
+    this.screens.onNew = (sc, name) => this.start(newGame(sc, Date.now() % 100000, name));
+    this.screens.onLoad = (slot) => this.load(slot);
+    this.screens.onSave = (slot) => this.save(slot);
+    this.screens.onResume = () => {
+      this.screens.hide();
+      this.setSpeed(1);
+    };
+    this.screens.onQuit = () => {
+      this.save('auto');
+      this.playing = false;
+      this.demo = true;
+      this.world = this.demoWorld();
+      this.renderer.attach(this.world);
+      this.renderer.cam.zoom *= 1.6;
+      document.body.classList.remove('playing');
+      this.screens.title();
+    };
+    this.screens.onContinueFree = () => {
+      this.screens.hide();
+      this.setSpeed(1);
+    };
+  }
+
+  start(w: World): void {
+    this.world = w;
+    this.demo = false;
+    this.playing = true;
+    this.endShown = w.s.victory || w.s.gameOver;
+    this.lastDay = w.day;
+    this.renderer.attach(w);
+    this.renderer.cam.zoom *= 1.35;
+    const ey = Math.floor(w.s.entrance / w.s.w);
+    this.renderer.cam.x = 7;
+    this.renderer.cam.y = ey + 1;
+    this.renderer.cam.clamp();
+    w.listeners.push((e) => {
+      this.hud.toast(e);
+      if (e.text.startsWith('Naissance')) this.audio.birth();
+      else if (e.tone === 'bon') this.audio.good();
+    });
+    this.panels.close();
+    this.toolbar.select('main');
+    this.screens.hide();
+    document.body.classList.add('playing');
+    this.setSpeed(1);
+    this.hud.update(w);
+  }
+
+  setSpeed(s: number): void {
+    this.speed = s;
+    this.hud.speed = s;
+    this.hud.update(this.world);
+  }
+
+  result(r: C.Result, ok?: string): void {
+    if (!r.ok) {
+      this.hud.toast(r.reason, 'mauvais');
+      this.audio.error();
+    } else {
+      if (ok) this.hud.toast(ok, 'bon');
+      this.audio.click();
+    }
+    this.hud.update(this.world);
+  }
+
+  save(slot: Slot): void {
+    try {
+      saveToSlot(this.store, slot, this.world);
+      if (slot !== 'auto') this.hud.toast('Partie sauvegardée.', 'bon');
+    } catch {
+      this.hud.toast('Impossible de sauvegarder (stockage plein ?).', 'mauvais');
+    }
+  }
+
+  load(slot: Slot): void {
+    try {
+      const res = loadFromSlot(this.store, slot);
+      if (!res) return;
+      this.start(res.world);
+      if (res.fromBackup) this.hud.toast('Sauvegarde abîmée : la copie de secours a été chargée.', 'mauvais');
+    } catch (e) {
+      this.hud.toast(e instanceof SaveError ? e.message : 'Sauvegarde illisible.', 'mauvais');
+    }
+  }
+
+  private cell(sx: number, sy: number): [number, number] {
+    const p = this.renderer.pick(sx, sy);
+    return [p.x, p.y];
+  }
+
+  private hover(sx: number, sy: number): void {
+    if (!this.playing) return;
+    const [x, y] = this.cell(sx, sy);
+    if (this.tools.active) this.tools.hover([x, y]);
+    this.renderer.hover = this.world.inside(x, y) ? { x, y } : null;
+  }
+
+  private tap(sx: number, sy: number): void {
+    if (!this.playing) return;
+    const w = this.world;
+    const aid = this.renderer.pickAnimal(w, sx, sy);
+    if (aid) {
+      const a = w.s.animals.find((o) => o.id === aid);
+      if (a) {
+        this.renderer.selectedAnimal = aid;
+        this.renderer.selectedEnc = a.enc;
+        this.panels.open({ kind: 'enc', id: a.enc, animal: aid });
+        this.audio.click();
+        return;
+      }
+    }
+    const [x, y] = this.cell(sx, sy);
+    const it = w.itemAt(x, y);
+    const e = w.encAt(x, y);
+    if (it && !it.enc) {
+      this.panels.open({ kind: 'item', id: it.id });
+    } else if (e) {
+      this.renderer.selectedEnc = e.id;
+      this.renderer.selectedAnimal = 0;
+      this.panels.open({ kind: 'enc', id: e.id });
+    } else this.panels.close();
+    this.audio.click();
+  }
+
+  private key(k: string): void {
+    if (!this.playing) return;
+    if (k === ' ') this.setSpeed(this.speed === 0 ? 1 : 0);
+    else if (k === '1' || k === '2' || k === '3') this.setSpeed(Number(k));
+    else if (k === 'Escape') {
+      if (this.tools.active) this.toolbar.select('main');
+      else this.panels.close();
+    }
+  }
+
+  /** Simule plusieurs jours d'un coup (tests de bout en bout). */
+  turbo(days: number): void {
+    runDays(this.world, days, (w) => {
+      if (this.autoplay) botStep(w);
+    });
+    this.hud.update(this.world);
+  }
+
+  private frame(now: number): void {
+    const dt = Math.min(0.1, (now - (this.last || now)) / 1000);
+    this.last = now;
+    const w = this.world;
+    const sp = this.demo ? 1 : SPEEDS[this.speed] ?? 1;
+    if ((this.playing || this.demo) && sp > 0 && !w.s.gameOver) {
+      this.acc += dt * TICKS_PER_SECOND * sp;
+      let n = 0;
+      while (this.acc >= 1 && n < 400) {
+        tick(w);
+        this.acc -= 1;
+        n++;
+        if (w.day !== this.lastDay) {
+          this.lastDay = w.day;
+          if (this.autoplay || this.demo) botStep(w);
+          if (this.playing) this.save('auto');
+        }
+      }
+      if (this.acc > 50) this.acc = 0;
+    }
+    if (this.demo) {
+      const cam = this.renderer.cam;
+      cam.x = w.s.w * 0.32 + Math.sin(now / 9000) * 4;
+      cam.y = w.s.h * 0.5 + Math.cos(now / 11000) * 3;
+    }
+    this.renderer.ghost = this.tools.ghost;
+    this.renderer.draw(w, now / 1000);
+    this.audio.ambience(now / 1000, w.hour > 6 && w.hour < 20 && this.playing);
+    this.uiTimer += dt;
+    if (this.playing && this.uiTimer > 0.25) {
+      this.uiTimer = 0;
+      this.hud.update(w);
+      this.panels.refresh();
+      this.checkEnd();
+    }
+    requestAnimationFrame((t) => this.frame(t));
+  }
+
+  private checkEnd(): void {
+    const w = this.world;
+    if (this.endShown || (!w.s.victory && !w.s.gameOver)) return;
+    this.endShown = true;
+    if (w.s.victory && w.scenario.goldDays) {
+      const p = loadProgress(this.store);
+      const medal = medalFor(w.scenario.goldDays, w.s.victoryDay);
+      const rank = { or: 3, argent: 2, bronze: 1 } as Record<string, number>;
+      if ((rank[p.done[w.scenario.id] ?? ''] ?? 0) < (rank[medal] ?? 0)) p.done[w.scenario.id] = medal;
+      saveProgress(this.store, p);
+    }
+    this.setSpeed(0);
+    this.save('auto');
+    this.screens.end(w);
+  }
+
+  /** Résumé pour les tests automatisés. */
+  summary(): Record<string, unknown> {
+    const s = this.world.s;
+    return { day: this.world.day, money: Math.round(s.money), pc: s.pc, rep: s.reputation, animals: s.animals.length, enclosures: s.enclosures.length, visitors: s.stats.visitorsTotal, victory: s.victory, gameOver: s.gameOver, scenario: s.scenario, park: s.parkName, quality: this.renderer.quality, lastMs: this.renderer.lastMs, playing: this.playing, ticksPerDay: TICKS_PER_DAY };
+  }
+}
+
