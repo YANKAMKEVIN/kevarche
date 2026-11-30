@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">KEVARCHE</string>
+    <string name="title_activity_main">KEVARCHE</string>
+    <string name="package_name">dev.kevin.kevarche</string>
+    <string name="custom_url_scheme">dev.kevin.kevarche</string>
+</resources>

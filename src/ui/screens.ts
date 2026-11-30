@@ -4,6 +4,7 @@ import { generateMap } from '../core/mapgen';
 import { medalFor } from '../core/objectives';
 import { SLOTS, slotInfo, type Progress, type Slot, type SlotStore } from '../core/save';
 import type { World } from '../core/world';
+import type { Ecran } from '../native/retour';
 import { BIOMES, biomeAt } from '../data/biomes';
 import { ctx2d, makeCanvas } from '../render/paint';
 import { clear, euro, fmt, h } from './dom';
@@ -39,16 +40,27 @@ export class Screens {
   onQuit: () => void = () => {};
   onContinueFree: () => void = () => {};
   private previews = new Map<string, string>();
+  /** Écran affiché (« jeu » quand aucun) et ce que fait sa croix (repris par le bouton retour). */
+  current: Ecran = 'title';
+  private back: () => void = () => {};
 
   constructor(private store: SlotStore, private progress: () => Progress) {}
 
   hide(): void {
+    this.current = 'jeu';
     clear(this.root);
     this.root.className = 'screens';
     document.body.dataset.screen = 'jeu';
   }
 
-  private show(cls: string, ...kids: (Node | null)[]): void {
+  /** Bouton retour du téléphone : fait comme la croix de l'écran affiché. */
+  retour(): void {
+    this.back();
+  }
+
+  private show(cls: Exclude<Ecran, 'jeu'>, back: () => void, ...kids: (Node | null)[]): void {
+    this.current = cls;
+    this.back = back;
     clear(this.root);
     this.root.className = `screens on ${cls}`;
     this.root.append(...kids.filter((k): k is Node => !!k));
@@ -57,7 +69,7 @@ export class Screens {
   title(): void {
     document.body.dataset.screen = 'titre';
     const auto = slotInfo(this.store, 'auto');
-    this.show('title',
+    this.show('title', () => {},
       h('div', { class: 'title-card' },
         h('div', { class: 'logo' }, h('span', { class: 'logo-mark', html: icon('patte') }), h('h1', {}, 'KEVARCHE'), h('p', {}, 'La réserve des vents')),
         h('p', { class: 'tagline' }, 'Recueille, soigne, fais naître… et rends à la nature.'),
@@ -94,13 +106,14 @@ export class Screens {
         medal ? h('em', { class: `medal m-${medal}` }, MEDAL[medal] ?? '') : null,
       ));
     });
-    this.show('campaign', h('div', { class: 'sheet' }, h('header', {}, h('h2', {}, 'Campagne'), h('button', { class: 'iconbtn', html: icon('fermer'), onclick: () => this.title() })), grid));
+    this.show('campaign', () => this.title(), h('div', { class: 'sheet' }, h('header', {}, h('h2', {}, 'Campagne'), h('button', { class: 'iconbtn', html: icon('fermer'), onclick: () => this.title() })), grid));
   }
 
   found(sc: ScenarioDef): void {
     const input = h('input', { type: 'text', maxlength: 24, value: 'Kevarche', 'data-testid': 'park-name' }) as HTMLInputElement;
-    this.show('found', h('div', { class: 'sheet narrow' },
-      h('header', {}, h('h2', {}, sc.name), h('button', { class: 'iconbtn', html: icon('fermer'), onclick: () => (sc.id === 'libre' ? this.title() : this.campaign()) })),
+    const back = () => (sc.id === 'libre' ? this.title() : this.campaign());
+    this.show('found', back, h('div', { class: 'sheet narrow' },
+      h('header', {}, h('h2', {}, sc.name), h('button', { class: 'iconbtn', html: icon('fermer'), onclick: back })),
       h('p', { class: 'lead' }, sc.pitch),
       sc.goals.length ? h('div', { class: 'brief' }, h('b', {}, 'Objectifs'), h('ul', {}, ...sc.goals.map((g) => h('li', {}, goalText(g))))) : null,
       h('div', { class: 'facts' }, h('span', {}, `Budget ${euro(sc.money)}`), h('span', {}, `${sc.pc} points de conservation`), h('span', {}, `${sc.species.length} espèces`), sc.goldDays ? h('span', {}, `Or en ${sc.goldDays} jours`) : null),
@@ -120,15 +133,16 @@ export class Screens {
         ),
       );
     });
-    this.show('load', h('div', { class: 'sheet narrow' }, h('header', {}, h('h2', {}, inGame ? 'Sauvegarder / charger' : 'Charger une partie'), h('button', { class: 'iconbtn', html: icon('fermer'), onclick: () => (inGame ? this.onResume() : this.title()) })), ...rows));
+    const back = () => (inGame ? this.onResume() : this.title());
+    this.show('load', back, h('div', { class: 'sheet narrow' }, h('header', {}, h('h2', {}, inGame ? 'Sauvegarder / charger' : 'Charger une partie'), h('button', { class: 'iconbtn', html: icon('fermer'), onclick: back })), ...rows));
   }
 
   pause(): void {
-    this.show('pause', h('div', { class: 'sheet narrow' },
+    this.show('pause', () => this.onResume(), h('div', { class: 'sheet narrow' },
       h('header', {}, h('h2', {}, 'Pause'), h('button', { class: 'iconbtn', html: icon('fermer'), onclick: () => this.onResume() })),
       h('button', { class: 'btn wide', 'data-testid': 'resume', onclick: () => this.onResume() }, 'Reprendre'),
       h('button', { class: 'btn wide ghost', 'data-testid': 'saves', onclick: () => this.loadMenu(true) }, 'Sauvegarder / charger'),
-      h('button', { class: 'btn wide ghost', onclick: () => this.onQuit() }, 'Retour au titre'),
+      h('button', { class: 'btn wide ghost', 'data-testid': 'to-title', onclick: () => this.onQuit() }, 'Retour au titre'),
       h('p', { class: 'muted' }, 'Raccourcis : Espace pause, 1-3 vitesse, Échap annule l’outil, molette ou pincer pour zoomer.'),
     ));
   }
@@ -137,7 +151,7 @@ export class Screens {
     const s = w.s;
     const won = s.victory;
     const medal = won && w.scenario.goldDays ? medalFor(w.scenario.goldDays, s.victoryDay) : null;
-    this.show('end', h('div', { class: 'sheet narrow' },
+    this.show('end', () => this.onQuit(), h('div', { class: 'sheet narrow' },
       h('div', { class: `end-badge ${won ? 'win' : 'lose'}`, html: icon(won ? 'etoile' : 'coeur') }),
       h('h2', {}, won ? 'Réserve accomplie !' : 'La réserve a fermé'),
       h('p', { class: 'lead' }, won ? `${s.parkName} est devenue une référence. ${medal ? `${MEDAL[medal]} (jour ${s.victoryDay + 1}).` : ''}` : 'Les dettes ont eu raison de la réserve. Les animaux ont été confiés à d’autres refuges.'),
@@ -150,7 +164,7 @@ export class Screens {
         ].map(([k, v]) => h('div', {}, h('small', {}, k as string), h('b', {}, v as string))),
       ),
       won ? h('button', { class: 'btn wide', 'data-testid': 'keep-playing', onclick: () => this.onContinueFree() }, 'Continuer à faire grandir la réserve') : null,
-      h('button', { class: 'btn wide ghost', 'data-testid': 'to-campaign', onclick: () => this.campaign() }, 'Campagne'),
+      h('button', { class: 'btn wide ghost', 'data-testid': 'to-campaign', onclick: () => (this.onQuit(), this.campaign()) }, 'Campagne'),
     ));
   }
 }

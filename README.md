@@ -22,6 +22,21 @@ Ensuite il faut garder chaque espèce heureuse, accueillir les visiteurs et fair
 - **Les finances :** prix du billet, bilan quotidien, risque de faillite.
 - **La sauvegarde** est automatique chaque jour, avec 3 emplacements manuels, des copies de secours et un format versionné qui sait migrer d'une version à l'autre.
 
+## Appli Android
+
+L'APK se télécharge depuis le téléphone : <https://github.com/yankamkevin/kevarche/releases/latest/download/kevarche.apk> (l'ouvrir, puis autoriser l'installation).
+
+- Plein écran, écran toujours allumé, icône et écran de démarrage tirés du jeu lui-même (un animal de la réserve de démonstration).
+- Bouton retour :
+  - au titre, il quitte l'appli ;
+  - sur la campagne, la fondation d'une réserve, les sauvegardes ou la pause, il fait comme la croix de l'écran ;
+  - sur l'écran de fin, il ramène au titre (partie sauvegardée) ;
+  - en pleine partie, il referme d'abord la fiche ouverte, puis repose l'outil en main (allée, enclos, terrain…), et sinon met la réserve en pause.
+- Quand l'appli passe derrière, la réserve se met en pause, le son se coupe et la partie est sauvegardée.
+- Tout est embarqué : l'appli marche hors ligne.
+
+La CI (`.github/workflows/android.yml`) construit l'APK, le fait jouer au doigt sur un émulateur Android (`e2e/android.mjs` : allée glissée, enclos dessiné, espèce choisie, bouton retour, arrière-plan, paysage) puis le publie dans les Releases à chaque fusion. Signature : secrets `ANDROID_KEYSTORE_BASE64` et `ANDROID_KEYSTORE_PASSWORD`, créés par `bash mobile/creer-cle.sh`.
+
 ## Technique
 
 - TypeScript strict, Vite, rendu isométrique sur canvas 2D, avec un terrain peint une seule fois en diorama et des sprites mis en cache.
