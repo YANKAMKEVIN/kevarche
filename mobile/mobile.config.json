@@ -1,0 +1,8 @@
+{
+  "$comment": "Kit mobile : source de l'icône = une capture du jeu lui-même (le lion de la réserve de démonstration, mobile/source-icone.png). appId et nom : capacitor.config.json.",
+  "icon": {
+    "background": "mobile/source-icone.png",
+    "backgroundCrop": { "left": 560, "top": 320, "width": 780, "height": 780 },
+    "color": "#4f7a46"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "appId": "dev.kevin.kevarche",
+  "appName": "KEVARCHE",
+  "webDir": "dist",
+  "backgroundColor": "#4f7a46",
+  "loggingBehavior": "debug",
+  "android": {
+    "backgroundColor": "#4f7a46",
+    "allowMixedContent": false,
+    "captureInput": false
+  },
+  "plugins": {
+    "SystemBars": { "insetsHandling": "disable", "hidden": true }
+  }
+}

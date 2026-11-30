@@ -15,6 +15,7 @@ import { Toolbar } from '../ui/toolbar';
 import { safeStore } from './storage';
 import { bindInput } from './input';
 import { ToolController } from './tools';
+import type { ActionRetour, EtatRetour } from '../native/retour';
 
 const SPEEDS = [0, 1, 3, 8];
 
@@ -243,6 +244,29 @@ export class App {
       if (this.tools.active) this.toolbar.select('main');
       else this.panels.close();
     }
+  }
+
+  /** Ce que voit le joueur (bouton retour du téléphone, voir native/retour.ts). */
+  etatRetour(): EtatRetour {
+    return { ecran: this.screens.current, panneau: !!this.panels.current, outil: this.tools.active };
+  }
+
+  /** Applique l'action du bouton retour (sauf « quitter », gérée par le pont natif). */
+  retour(a: ActionRetour): void {
+    if (a === 'ecran') this.screens.retour();
+    else if (a === 'titre') this.screens.onQuit();
+    else if (a === 'fermer') this.panels.close();
+    else if (a === 'outil') this.toolbar.select('main');
+    else if (a === 'pause') this.hud.onMenu();
+  }
+
+  /** L'appli passe derrière (true) ou revient (false) : réserve en pause, son coupé, partie sauvegardée. */
+  veille(active: boolean): void {
+    this.audio.veille(active);
+    if (!active || !this.playing) return;
+    this.tools.cancel();
+    if (this.screens.current === 'jeu') this.hud.onMenu();
+    this.save('auto');
   }
 
   /** Simule plusieurs jours d'un coup (tests de bout en bout). */

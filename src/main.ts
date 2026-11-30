@@ -9,6 +9,7 @@ import { serialize } from './core/save';
 import { slots } from './core/bot';
 import { SPECIES_LIST } from './data/species';
 import { speciesThumb } from './ui/thumbs';
+import { initNatif } from './native/natif';
 
 const canvas = document.getElementById('world') as HTMLCanvasElement;
 const app = new App(canvas);
@@ -54,3 +55,5 @@ window.__kevarche = {
     return slots(app.world);
   },
 };
+
+initNatif(app);

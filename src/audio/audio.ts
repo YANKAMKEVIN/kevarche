@@ -19,6 +19,13 @@ export class Audio {
     return this.ctx;
   }
 
+  /** Appli en arrière-plan : le contexte audio est suspendu, puis repris au retour. */
+  veille(active: boolean): void {
+    if (!this.ctx) return;
+    if (active) void this.ctx.suspend();
+    else void this.ctx.resume();
+  }
+
   setMuted(m: boolean): void {
     this.muted = m;
     if (this.master) this.master.gain.value = m ? 0 : 0.35;
