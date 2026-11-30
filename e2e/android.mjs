@@ -8,12 +8,21 @@
  * Lancer : npm run mobile:test -- [chemin/vers/app.apk]
  * (APK de debug par défaut : il autorise l'inspection de la WebView par adb)
  */
-import { back, check, diag, finish, homeAndBack, inForeground, launch, measureFps, MIN_FPS, rotate, screenPoint, sh, shot, sleep, tapOn, until, VERSION } from './android-kit.mjs';
+import { back, check, diag, finish, front, homeAndBack, inForeground, launch, measureFps, MIN_FPS, rotate, screenPoint, sh, shot, sleep, tapOn, until, VERSION } from './android-kit.mjs';
 
 const APK = process.argv[2] || 'android/app/build/outputs/apk/debug/app-debug.apk';
 const resume = (page) => page.evaluate(() => window.__kevarche.summary());
 const ecran = (page) => page.evaluate(() => window.__kevarche.app.screens.current);
 const outil = (page) => page.evaluate(() => window.__kevarche.app.tools.tool.kind);
+
+/** Remet l'appli au premier plan et la réserve hors pause (l'écran d'accueil d'Android repasse
+ * parfois devant l'appli sur l'émulateur, ce qui la met en pause). */
+async function enJeu(page) {
+  await front();
+  if ((await ecran(page)) !== 'pause') return;
+  await tapOn(page, '[data-testid=resume]');
+  await page.waitForFunction(() => window.__kevarche.app.screens.current === 'jeu', null, { timeout: 5000 }).catch(() => {});
+}
 
 /** Point de l'écran du téléphone au centre d'une case (caméra centrée sur `focus` d'abord). */
 async function caseEcran(page, x, y, focus) {
@@ -93,7 +102,12 @@ try {
   // Allée tracée au doigt (un vrai glissement sur la carte), rejouée si l'émulateur perd le geste.
   await tapOn(page, '[data-testid=cat-allee]');
   await tapOn(page, '[data-testid=tool-path]');
-  for (let k = 0; k < 3 && (await allees()) < 8; k++) await glisser(page, [4, ey], [11, ey], [8, ey]);
+  // Le doigt part une case avant et finit une case après : les deux bouts comptent même si Android
+  // avale le tout premier ou le tout dernier mouvement du glissement.
+  for (let k = 0; k < 3 && (await allees()) < 8; k++) {
+    await enJeu(page);
+    await glisser(page, [3, ey], [12, ey], [8, ey]);
+  }
   const n = await allees();
   check(n === 8, `allée tracée au doigt : ${n} cases sur 8`);
   await shot('3-allee');
@@ -106,19 +120,28 @@ try {
   // Enclos dessiné au doigt (grillage), le long de l'allée.
   await tapOn(page, '[data-testid=cat-enclos]');
   await tapOn(page, '[data-testid="tool-enclos:2"]');
-  for (let k = 0; k < 3 && (await resume(page)).enclosures < 1; k++) await glisser(page, [5, ey - 6], [10, ey - 1], [8, ey - 3]);
+  for (let k = 0; k < 3 && (await resume(page)).enclosures < 1; k++) {
+    await enJeu(page);
+    await glisser(page, [5, ey - 6], [10, ey - 1], [8, ey - 3]);
+  }
   check((await resume(page)).enclosures === 1, 'enclos dessiné au doigt');
   await back();
   await until(page, 'outil reposé', () => window.__kevarche.app.tools.tool.kind === 'inspect', 8000);
 
   // Fiche de l'enclos au toucher ; le bouton retour la referme ; puis l'espèce et un animal.
   const ficheEnclos = () => page.evaluate(() => window.__kevarche.app.panels.current?.kind === 'enc');
-  for (let k = 0; k < 3 && !(await ficheEnclos()); k++) await toucherCase(page, 8, ey - 3, [8, ey - 3]);
+  for (let k = 0; k < 3 && !(await ficheEnclos()); k++) {
+    await enJeu(page);
+    await toucherCase(page, 8, ey - 3, [8, ey - 3]);
+  }
   check(await ficheEnclos(), "toucher l'enclos ouvre sa fiche");
   await back();
   if (await until(page, 'retour sur la fiche : fiche fermée', () => !window.__kevarche.app.panels.current && window.__kevarche.app.screens.current === 'jeu', 8000)) check(true, 'retour avec une fiche ouverte : elle se referme (pas de pause)');
   else await diag('retour sur la fiche');
-  for (let k = 0; k < 3 && !(await ficheEnclos()); k++) await toucherCase(page, 8, ey - 3, [8, ey - 3]);
+  for (let k = 0; k < 3 && !(await ficheEnclos()); k++) {
+    await enJeu(page);
+    await toucherCase(page, 8, ey - 3, [8, ey - 3]);
+  }
   await until(page, 'choix des espèces', () => !!document.querySelector('[data-testid^=species-]'), 5000);
   const espece = await page.evaluate(() => document.querySelector('[data-testid^=species-]')?.dataset.testid);
   await tapOn(page, `[data-testid=${espece}]`);
@@ -134,12 +157,14 @@ try {
   await until(page, 'fiche refermée', () => !window.__kevarche.app.panels.current, 5000);
 
   // La réserve tourne : cadence d'images.
+  await enJeu(page);
   await tapOn(page, '[data-testid=speed-1]');
   await sleep(1000);
   const fps = await measureFps(page);
   check(fps >= MIN_FPS, `cadence en partie : ${fps.toFixed(0)} images/s (minimum ${MIN_FPS} sur l'émulateur sans carte graphique)`);
 
   // Bouton retour du téléphone en partie : pause (réserve figée), puis reprise.
+  await enJeu(page);
   check((await outil(page)) === 'inspect' && (await page.evaluate(() => window.__kevarche.app.speed)) === 1, 'réserve en marche, aucun outil en main');
   await back();
   if (await until(page, 'retour en partie : pause', () => window.__kevarche.app.screens.current === 'pause', 8000)) check(true, "retour en partie : pause (l'appli ne se ferme pas)");
@@ -181,5 +206,10 @@ try {
   if (!check(!(await inForeground()), "retour depuis le titre : l'appli se ferme")) await diag('retour au titre');
 } catch (e) {
   error = e;
+  // Page de la WebView disparue : on garde la trace d'Android (plantage du moteur de rendu ?).
+  if (/closed/.test(String(e))) {
+    await diag('page de la WebView fermée').catch(() => {});
+    console.log((await sh('logcat -d -v time').catch(() => '')).split('\n').filter((l) => /chromium|WebView|renderer|lowmem|lmkd|kill|crash|SIGSEGV|OOM/i.test(l)).slice(-40).map((l) => '      | ' + l.trim()).join('\n'));
+  }
 }
 await finish(error);
