@@ -102,14 +102,14 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
-          # Image google_apis : la WebView de l'image AOSP de base plante (page fermée) dès que la
-          # fiche d'un enclos affiche ses vignettes d'espèces. L'écran d'accueil qui repasse parfois
-          # devant l'appli est géré par le parcours (premier plan, reprise, geste rejoué).
-          target: google_apis
+          # Image AOSP de base : avec google_apis, l'écran d'accueil Google repassait sans cesse
+          # devant l'appli (à chaque étape) sur l'émulateur logiciel.
+          target: default
           arch: x86_64
           profile: pixel_7
           cores: 4
-          # Mémoire large : à 4 Go, Android tue les services Google et l'appli avec eux.
+          # Mémoire large : la WebView de l'image de base fermait la page à 4 Go quand la fiche
+          # d'un enclos affichait ses vignettes d'espèces.
           ram-size: 6144M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
