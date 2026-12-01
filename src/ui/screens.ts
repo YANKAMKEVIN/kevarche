@@ -1,17 +1,19 @@
-import { SCENARIOS, FREE_PLAY, type ScenarioDef } from '../data/scenarios';
+import { SCENARIOS, FREE_PLAY, scenarioById, type ScenarioDef } from '../data/scenarios';
 import { SPECIES } from '../data/species';
 import { generateMap } from '../core/mapgen';
+import { nextScenario, scenarioRank } from '../core/campaign';
 import { medalFor } from '../core/objectives';
+import { echec, victoire } from '../core/praise';
 import { SLOTS, slotInfo, type Progress, type Slot, type SlotStore } from '../core/save';
 import type { World } from '../core/world';
 import type { Ecran } from '../native/retour';
 import { BIOMES, biomeAt } from '../data/biomes';
 import { ctx2d, makeCanvas } from '../render/paint';
-import { clear, euro, fmt, h } from './dom';
+import { clear, euro, h } from './dom';
 import { icon } from './icons';
 import { speciesThumb } from './thumbs';
 
-const MEDAL: Record<string, string> = { or: 'Médaille d’or', argent: 'Médaille d’argent', bronze: 'Médaille de bronze' };
+const MEDAL: Record<string, string> = { or: '★ Médaille d’or', argent: '★ Médaille d’argent', bronze: '★ Médaille de bronze' };
 
 /** Miniature de carte (vue de dessus en losange). */
 function mapPreview(sc: ScenarioDef): string {
@@ -66,20 +68,33 @@ export class Screens {
     this.root.append(...kids.filter((k): k is Node => !!k));
   }
 
+  /**
+   * Accueil : un seul gros bouton (« Jouer » ou « Continuer »), sous le pouce. Un nouveau joueur
+   * entre en un toucher dans la première réserve ; le reste est en boutons discrets.
+   */
   title(): void {
     document.body.dataset.screen = 'titre';
     const auto = slotInfo(this.store, 'auto');
+    const next = nextScenario(this.progress().done);
+    const saved = SLOTS.some((slot) => slotInfo(this.store, slot));
+    const hero = auto
+      ? h('button', { class: 'btn hero', 'data-testid': 'continue', onclick: () => this.onLoad('auto') }, h('b', {}, 'Continuer'), h('small', {}, `${auto.park} · jour ${auto.day + 1}`))
+      : h('button', { class: 'btn hero', 'data-testid': 'play', onclick: () => this.onNew(next.id, 'Kevarche') }, h('b', {}, 'Jouer'), h('small', {}, `Réserve ${scenarioRank(next.id)} · ${next.name}`));
     this.show('title', () => {},
       h('div', { class: 'title-card' },
-        h('div', { class: 'logo' }, h('span', { class: 'logo-mark', html: icon('patte') }), h('h1', {}, 'KEVARCHE'), h('p', {}, 'La réserve des vents')),
-        h('p', { class: 'tagline' }, 'Recueille, soigne, fais naître… et rends à la nature.'),
-        h('div', { class: 'menu' },
-          auto ? h('button', { class: 'btn big', 'data-testid': 'continue', onclick: () => this.onLoad('auto') }, `Continuer · ${auto.park}, jour ${auto.day + 1}`) : null,
-          h('button', { class: `btn big${auto ? ' ghost' : ''}`, 'data-testid': 'campaign', onclick: () => this.campaign() }, 'Campagne'),
-          h('button', { class: 'btn ghost', 'data-testid': 'free', onclick: () => this.found(FREE_PLAY) }, 'Réserve libre'),
-          h('button', { class: 'btn ghost', 'data-testid': 'load', onclick: () => this.loadMenu() }, 'Charger une partie'),
+        h('div', { class: 'title-head' },
+          h('div', { class: 'logo' }, h('span', { class: 'logo-mark', html: icon('patte') }), h('h1', {}, 'KEVARCHE'), h('p', {}, 'La réserve des vents')),
+          h('p', { class: 'tagline' }, 'Recueille, soigne, fais naître… et rends à la nature.'),
+          h('small', { class: 'credits' }, 'Un jeu de Kevin · 22 espèces · 6 réserves'),
         ),
-        h('small', { class: 'credits' }, 'Un jeu de Kevin · 22 espèces · 6 réserves'),
+        h('div', { class: 'menu' },
+          hero,
+          h('div', { class: 'title-links' },
+            h('button', { class: 'btn ghost small', 'data-testid': 'campaign', onclick: () => this.campaign() }, 'Campagne'),
+            h('button', { class: 'btn ghost small', 'data-testid': 'free', onclick: () => this.found(FREE_PLAY) }, 'Réserve libre'),
+            saved ? h('button', { class: 'btn ghost small', 'data-testid': 'load', onclick: () => this.loadMenu() }, 'Charger') : null,
+          ),
+        ),
       ),
     );
   }
@@ -103,17 +118,17 @@ export class Screens {
         h('small', {}, sc.region),
         h('p', {}, locked ? 'Termine la réserve précédente pour débloquer celle-ci.' : sc.pitch),
         h('div', { class: 'sp-row' }, ...sc.species.slice(0, 6).map((s) => h('img', { src: speciesThumb(s, 48), alt: SPECIES[s]?.name ?? '', title: SPECIES[s]?.name ?? '' }))),
-        medal ? h('em', { class: `medal m-${medal}` }, MEDAL[medal] ?? '') : null,
+        medal ? h('em', { class: `medal m-${medal}` }, MEDAL[medal] ?? '') : locked ? h('em', { class: 'medal m-verrou' }, '🔒 Verrouillée') : null,
       ));
     });
-    this.show('campaign', () => this.title(), h('div', { class: 'sheet' }, h('header', {}, h('h2', {}, 'Campagne'), h('button', { class: 'iconbtn', html: icon('fermer'), onclick: () => this.title() })), grid));
+    this.show('campaign', () => this.title(), h('div', { class: 'sheet' }, h('header', {}, h('h2', {}, 'Campagne'), h('button', { class: 'iconbtn', title: 'Fermer', 'data-testid': 'screen-close', html: icon('fermer'), onclick: () => this.title() })), grid));
   }
 
   found(sc: ScenarioDef): void {
     const input = h('input', { type: 'text', maxlength: 24, value: 'Kevarche', 'data-testid': 'park-name' }) as HTMLInputElement;
     const back = () => (sc.id === 'libre' ? this.title() : this.campaign());
     this.show('found', back, h('div', { class: 'sheet narrow' },
-      h('header', {}, h('h2', {}, sc.name), h('button', { class: 'iconbtn', html: icon('fermer'), onclick: back })),
+      h('header', {}, h('h2', {}, sc.name), h('button', { class: 'iconbtn', title: 'Fermer', 'data-testid': 'screen-close', html: icon('fermer'), onclick: back })),
       h('p', { class: 'lead' }, sc.pitch),
       sc.goals.length ? h('div', { class: 'brief' }, h('b', {}, 'Objectifs'), h('ul', {}, ...sc.goals.map((g) => h('li', {}, goalText(g))))) : null,
       h('div', { class: 'facts' }, h('span', {}, `Budget ${euro(sc.money)}`), h('span', {}, `${sc.pc} points de conservation`), h('span', {}, `${sc.species.length} espèces`), sc.goldDays ? h('span', {}, `Or en ${sc.goldDays} jours`) : null),
@@ -134,12 +149,12 @@ export class Screens {
       );
     });
     const back = () => (inGame ? this.onResume() : this.title());
-    this.show('load', back, h('div', { class: 'sheet narrow' }, h('header', {}, h('h2', {}, inGame ? 'Sauvegarder / charger' : 'Charger une partie'), h('button', { class: 'iconbtn', html: icon('fermer'), onclick: back })), ...rows));
+    this.show('load', back, h('div', { class: 'sheet narrow' }, h('header', {}, h('h2', {}, inGame ? 'Sauvegarder / charger' : 'Charger une partie'), h('button', { class: 'iconbtn', title: 'Fermer', 'data-testid': 'screen-close', html: icon('fermer'), onclick: back })), ...rows));
   }
 
   pause(): void {
     this.show('pause', () => this.onResume(), h('div', { class: 'sheet narrow' },
-      h('header', {}, h('h2', {}, 'Pause'), h('button', { class: 'iconbtn', html: icon('fermer'), onclick: () => this.onResume() })),
+      h('header', {}, h('h2', {}, 'Pause'), h('button', { class: 'iconbtn', title: 'Fermer', 'data-testid': 'screen-close', html: icon('fermer'), onclick: () => this.onResume() })),
       h('button', { class: 'btn wide', 'data-testid': 'resume', onclick: () => this.onResume() }, 'Reprendre'),
       h('button', { class: 'btn wide ghost', 'data-testid': 'saves', onclick: () => this.loadMenu(true) }, 'Sauvegarder / charger'),
       h('button', { class: 'btn wide ghost', 'data-testid': 'to-title', onclick: () => this.onQuit() }, 'Retour au titre'),
@@ -147,24 +162,48 @@ export class Screens {
     ));
   }
 
+  /**
+   * Fin de partie. Victoire : les éléments arrivent en file (un toutes les 300 ms, `--i`), la
+   * suite en dernier ; les boutons, eux, répondent tout de suite. Faillite : la raison, les
+   * chiffres, et une relance en un toucher.
+   */
   end(w: World): void {
     const s = w.s;
-    const won = s.victory;
-    const medal = won && w.scenario.goldDays ? medalFor(w.scenario.goldDays, s.victoryDay) : null;
-    this.show('end', () => this.onQuit(), h('div', { class: 'sheet narrow' },
-      h('div', { class: `end-badge ${won ? 'win' : 'lose'}`, html: icon(won ? 'etoile' : 'coeur') }),
-      h('h2', {}, won ? 'Réserve accomplie !' : 'La réserve a fermé'),
-      h('p', { class: 'lead' }, won ? `${s.parkName} est devenue une référence. ${medal ? `${MEDAL[medal]} (jour ${s.victoryDay + 1}).` : ''}` : 'Les dettes ont eu raison de la réserve. Les animaux ont été confiés à d’autres refuges.'),
-      h('div', { class: 'stats' },
-        ...[
-          ['Visiteurs', fmt(s.stats.visitorsTotal)],
-          ['Naissances', fmt(s.stats.births)],
-          ['Relâchés', fmt(s.stats.released)],
-          ['Réputation', `${fmt(s.reputation, 1)} ★`],
-        ].map(([k, v]) => h('div', {}, h('small', {}, k as string), h('b', {}, v as string))),
+    const sc = w.scenario;
+    const file = (i: number, el: HTMLElement): HTMLElement => {
+      el.style.setProperty('--i', String(i));
+      return el;
+    };
+    if (!s.victory) {
+      const e = echec(s.money, s.finance);
+      this.show('end', () => this.onQuit(), h('div', { class: 'sheet narrow lose' },
+        h('div', { class: 'end-badge lose', html: icon('coeur') }),
+        h('h2', { 'data-testid': 'end-title' }, e.titre),
+        h('p', { class: 'lead', 'data-testid': 'end-why' }, e.pourquoi),
+        h('p', { class: 'end-facts', 'data-testid': 'end-facts' }, e.constat),
+        h('p', { class: 'muted end-tip' }, e.conseil),
+        h('button', { class: 'btn hero', 'data-testid': 'retry', onclick: () => this.onNew(sc.id, s.parkName) }, h('b', {}, 'Recommencer')),
+        h('button', { class: 'btn wide ghost', 'data-testid': 'to-campaign', onclick: () => (this.onQuit(), this.campaign()) }, 'Campagne'),
+      ));
+      return;
+    }
+    const medal = sc.goldDays ? medalFor(sc.goldDays, s.victoryDay) : null;
+    const v = victoire({ scenario: sc, parkName: s.parkName, victoryDay: s.victoryDay, medal, stats: s.stats, reputation: s.reputation });
+    const suite = v.suite.scenario;
+    let i = 0;
+    this.show('end', () => this.onQuit(), h('div', { class: 'sheet narrow win file' },
+      file(i++, h('div', { class: 'end-badge win' }, v.vedette ? h('img', { src: speciesThumb(v.vedette, 120), alt: SPECIES[v.vedette]?.name ?? '' }) : h('span', { html: icon('etoile') }))),
+      file(i++, h('h2', { 'data-testid': 'end-title' }, v.titre)),
+      file(i++, h('p', { class: 'lead', 'data-testid': 'end-feat' }, `${s.parkName} · ${v.exploit}`)),
+      h('div', { class: 'stats' }, ...v.chiffres.map((c) => file(i++, h('div', {}, h('small', {}, c.label), h('b', {}, c.value))))),
+      file(i++, h('p', { class: 'end-next', 'data-testid': 'end-next' }, h('span', { html: icon(suite ? 'cible' : 'etoile') }), v.suite.texte)),
+      suite
+        ? h('button', { class: 'btn hero', 'data-testid': 'next-reserve', onclick: () => (this.onQuit(), this.found(scenarioById(suite))) }, h('b', {}, suite === 'libre' ? 'Réserve libre' : 'Réserve suivante'))
+        : null,
+      h('div', { class: 'end-links' },
+        h('button', { class: `btn${suite ? ' ghost' : ''}`, 'data-testid': 'keep-playing', onclick: () => this.onContinueFree() }, 'Continuer ici'),
+        h('button', { class: 'btn ghost', 'data-testid': 'to-campaign', onclick: () => (this.onQuit(), this.campaign()) }, 'Campagne'),
       ),
-      won ? h('button', { class: 'btn wide', 'data-testid': 'keep-playing', onclick: () => this.onContinueFree() }, 'Continuer à faire grandir la réserve') : null,
-      h('button', { class: 'btn wide ghost', 'data-testid': 'to-campaign', onclick: () => (this.onQuit(), this.campaign()) }, 'Campagne'),
     ));
   }
 }

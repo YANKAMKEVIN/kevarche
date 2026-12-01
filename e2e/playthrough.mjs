@@ -12,7 +12,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'e2e', 'out');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-const PORT = 4321;
+const PORT = Number(process.env.E2E_PORT) || 4321;
 const URL = `http://127.0.0.1:${PORT}/`;
 
 const step = (msg) => console.log(`▸ ${msg}`);
@@ -183,6 +183,7 @@ try {
   assert(s.victory, `pas de victoire (jour ${s.day})`);
   await page.evaluate(() => window.__kevarche.autoplay(false));
   await page.waitForSelector('[data-testid=keep-playing]', { timeout: 5000 });
+  await page.waitForTimeout(2600); // l'écran de victoire arrive en file : on attend qu'il soit complet
   await shot(page, '06-victoire');
   await page.click('[data-testid=keep-playing]');
   await page.click('[data-testid=speed-1]');

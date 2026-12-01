@@ -35,6 +35,8 @@ export class Renderer {
   lastMs = 0;
   private slowFrames = 0;
   ghost: Ghost | null = null;
+  /** Premier geste guidé : la carte s'assombrit, sauf ces cases (éclairées). */
+  guide: { tiles: [number, number][] } | null = null;
   hover: { x: number; y: number } | null = null;
   selectedEnc = 0;
   selectedAnimal = 0;

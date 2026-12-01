@@ -9,6 +9,7 @@ import { expectedDaily, fairPrice } from '../core/visitors';
 import { CRITERIA, evaluate, habitatScore } from '../core/welfare';
 import type { World } from '../core/world';
 import { bar, clear, euro, fmt, h } from './dom';
+import { TON } from './hud';
 import { icon } from './icons';
 import { itemThumb, speciesThumb } from './thumbs';
 
@@ -277,7 +278,7 @@ export class Panels {
         ['Animaux', fmt(s.animals.length)],
       ].map(([k, v]) => h('div', {}, h('small', {}, k as string), h('b', {}, v as string))),
     ));
-    this.body.append(h('h3', {}, 'Journal'), h('ul', { class: 'log' }, ...s.log.slice(-30).reverse().map((l) => h('li', { class: l.tone }, h('small', {}, `J${l.day + 1}`), ` ${l.text}`))));
+    this.body.append(h('h3', {}, 'Journal'), h('ul', { class: 'log' }, ...s.log.slice(-30).reverse().map((l) => h('li', { class: l.tone }, h('small', {}, `J${l.day + 1}`), ` ${TON[l.tone] ? `${TON[l.tone]} ` : ''}${l.text}`))));
   }
 
   /* ----------------------------- Sauvetage ----------------------------- */
