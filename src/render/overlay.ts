@@ -3,6 +3,13 @@ import { isRainy } from '../core/sim';
 import { hash2 } from './paint';
 import type { Renderer } from './renderer';
 
+/**
+ * Aperçu avant de poser : vert « on peut », rouge « on ne peut pas ». Les deux couleurs portent
+ * une règle : leur écart est vérifié en simulation de daltonisme (tests/palette.test.ts), et le
+ * refus est doublé d'une croix.
+ */
+export const GHOST = { ok: '#78c878', bad: '#dc503c', okFill: 'rgba(120,200,120,0.28)', badFill: 'rgba(220,80,60,0.3)', okLine: '#e8ffd8', badLine: '#ffd0c8' } as const;
+
 export type Ghost =
   | { kind: 'rect'; x: number; y: number; w: number; h: number; ok: boolean; label: string }
   | { kind: 'tiles'; tiles: [number, number][]; ok: boolean; color: string }
@@ -47,8 +54,8 @@ export function drawOverlays(r: Renderer, w: World, layer: 'sol' | 'ciel', time:
     }
     const gh = r.ghost;
     if (gh) {
-      const fill = gh.ok ? 'rgba(120,200,120,0.28)' : 'rgba(220,80,60,0.3)';
-      const line = gh.ok ? '#e8ffd8' : '#ffd0c8';
+      const fill = gh.ok ? GHOST.okFill : GHOST.badFill;
+      const line = gh.ok ? GHOST.okLine : GHOST.badLine;
       if (gh.kind === 'rect') {
         tilePath(r, gh.x, gh.y, gh.w, gh.h);
         g.fillStyle = fill;
@@ -58,11 +65,13 @@ export function drawOverlays(r: Renderer, w: World, layer: 'sol' | 'ciel', time:
         g.stroke();
         const p = r.cam.toScreen(gh.x + gh.w / 2, gh.y + gh.h / 2);
         label(g, p.x, p.y, gh.label, gh.ok);
+        if (!gh.ok) cross(r, gh.x, gh.y, gh.w, gh.h);
       } else if (gh.kind === 'tiles') {
         for (const [x, y] of gh.tiles) {
           tilePath(r, x, y);
-          g.fillStyle = gh.ok ? gh.color : 'rgba(220,80,60,0.3)';
+          g.fillStyle = gh.ok ? gh.color : fill;
           g.fill();
+          if (!gh.ok) cross(r, x, y);
         }
       } else {
         tilePath(r, gh.x, gh.y);
@@ -71,6 +80,7 @@ export function drawOverlays(r: Renderer, w: World, layer: 'sol' | 'ciel', time:
         g.strokeStyle = line;
         g.lineWidth = 2;
         g.stroke();
+        if (!gh.ok) cross(r, gh.x, gh.y);
       }
     } else if (r.hover) {
       tilePath(r, r.hover.x, r.hover.y);
@@ -140,6 +150,55 @@ export function drawOverlays(r: Renderer, w: World, layer: 'sol' | 'ciel', time:
   vg.addColorStop(1, 'rgba(60,40,20,0.22)');
   g.fillStyle = vg;
   g.fillRect(0, 0, r.cam.vw, r.cam.vh);
+  if (r.guide) guideVeil(r, r.guide.tiles, time);
+}
+
+/** Refus lisible sans la couleur : une croix barre la zone où l'on ne peut pas construire. */
+function cross(r: Renderer, x: number, y: number, w = 1, h = 1): void {
+  const g = r.g;
+  const a = r.cam.toScreen(x, y);
+  const b = r.cam.toScreen(x + w, y);
+  const c = r.cam.toScreen(x + w, y + h);
+  const d = r.cam.toScreen(x, y + h);
+  g.beginPath();
+  g.moveTo(a.x, a.y);
+  g.lineTo(c.x, c.y);
+  g.moveTo(b.x, b.y);
+  g.lineTo(d.x, d.y);
+  g.strokeStyle = GHOST.badLine;
+  g.lineWidth = 2;
+  g.stroke();
+}
+
+/** Premier geste guidé : voile sombre sur toute la carte, percé des cases à tracer (éclairées). */
+function guideVeil(r: Renderer, tiles: [number, number][], time: number): void {
+  const g = r.g;
+  const diamonds = (): void => {
+    for (const [x, y] of tiles) {
+      const a = r.cam.toScreen(x, y);
+      const b = r.cam.toScreen(x + 1, y);
+      const c = r.cam.toScreen(x + 1, y + 1);
+      const d = r.cam.toScreen(x, y + 1);
+      g.moveTo(a.x, a.y);
+      g.lineTo(b.x, b.y);
+      g.lineTo(c.x, c.y);
+      g.lineTo(d.x, d.y);
+      g.closePath();
+    }
+  };
+  g.beginPath();
+  g.rect(0, 0, r.cam.vw, r.cam.vh);
+  diamonds();
+  g.fillStyle = 'rgba(30,22,12,0.45)';
+  g.fill('evenodd');
+  if (!tiles.length) return;
+  g.beginPath();
+  diamonds();
+  g.fillStyle = `rgba(255,236,170,${0.22 + Math.sin(time * 4) * 0.1})`;
+  g.fill();
+  g.strokeStyle = '#ffe9a8';
+  g.lineWidth = 2;
+  g.stroke();
 }
 
 function label(g: CanvasRenderingContext2D, x: number, y: number, text: string, ok: boolean): void {

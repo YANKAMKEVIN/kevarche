@@ -22,6 +22,17 @@ Ensuite il faut garder chaque espèce heureuse, accueillir les visiteurs et fair
 - **Les finances :** prix du billet, bilan quotidien, risque de faillite.
 - **La sauvegarde** est automatique chaque jour, avec 3 emplacements manuels, des copies de secours et un format versionné qui sait migrer d'une version à l'autre.
 
+## Prise en main (grille « top 10 mobile », v1.3)
+
+- **Accueil à un seul gros bouton**, sous le pouce (centré à 75 % de la hauteur en portrait) : « Jouer » pour un nouveau joueur, « Continuer » ensuite. Campagne, réserve libre et chargement restent en boutons discrets.
+- **Un toucher, et l'on joue** : « Jouer » ouvre directement la prochaine réserve de la campagne (le choix et le nom de la réserve restent possibles par « Campagne »).
+- **Premier geste guidé** : une main fantôme désigne l'onglet Allées, l'outil Allée, puis le glissement à faire depuis l'entrée. La cible est éclairée, le reste assombri, et l'on touche « à travers » la main. Dès la première allée (ou le premier enclos), la main s'efface pour de bon : le drapeau est gardé dans la progression, versionnée (`kevarche.progress`, v2), et un joueur de la v1.2 qui a déjà une partie ne la voit jamais.
+- **Cibles de 44 px au moins** partout (vitesses, menu, fiches, équipe, recherche, sauvegardes) et **textes à 4,5:1 au moins**, mesurés en composant alpha et dégradés.
+- **Jamais la couleur seule** : ✓ et ⚠ sur les messages, ★ sur les médailles, cadenas sur ce qui est verrouillé, croix sur un emplacement refusé. Bon / moyen / mauvais et l'aperçu de construction gardent un écart ΔE d'au moins 10 en protanopie, deutéranopie et tritanopie.
+- **Fin de partie** : sept titres de victoire qui varient, une phrase qui nomme la performance, les éléments qui arrivent en file (un toutes les 300 ms, aucun délai en mouvement réduit) et la réserve suivante en dernier. Une faillite dit la règle enfreinte, montre les chiffres et se relance en un toucher.
+
+Le code : `src/game/guide.ts` (quoi désigner, module pur), `src/ui/coach.ts` (la main), `src/core/praise.ts` (les mots de fin, module pur), `src/core/campaign.ts`. Les contrôles : `tests/guide.test.ts`, `tests/praise.test.ts`, `tests/palette.test.ts` et le parcours `e2e/grille.mjs` (412 × 915 et 360 × 640), lancé par `npm run e2e` donc par la CI.
+
 ## Appli Android
 
 L'APK se télécharge depuis le téléphone : <https://github.com/yankamkevin/kevarche/releases/latest/download/kevarche.apk> (l'ouvrir, puis autoriser l'installation).
@@ -63,7 +74,8 @@ open ios/App/App.xcodeproj
 npm install
 npm run dev        # serveur de développement
 npm test           # tests unitaires et de campagne (vitest)
-npm run build && npm run e2e   # parcours complet automatisé (Playwright)
+npm run build && npm run e2e   # parcours complet automatisé puis grille mobile (Playwright)
+npm run e2e:grille # la grille seule : gros bouton, premier geste guidé, cibles, contrastes, fin de partie
 npx tsx scripts/sim.ts savane 7   # partie simulée sans écran
 ```
 

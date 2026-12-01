@@ -232,18 +232,40 @@ export function deleteSlot(store: SlotStore, slot: Slot): void {
   for (const suffix of ['', '.bak', '.meta']) store.removeItem(`${key(slot)}${suffix}`);
 }
 
-/** Progression de campagne (réserves terminées et médailles). */
+/**
+ * Progression du joueur, commune à toutes les réserves : médailles de campagne et premier geste
+ * guidé. Format versionné : la v1 (1.2 et avant) ne contenait que `done`.
+ */
 export interface Progress {
+  v: number;
   done: Record<string, string>;
+  /** Le premier geste guidé (tracer une allée) a été fait : la main ne revient plus. */
+  guide: boolean;
 }
+export const PROGRESS_VERSION = 2;
+
+/**
+ * Relit une progression de n'importe quelle version. En v1 le guidage n'existait pas : un joueur
+ * qui a déjà une médaille ou une partie sauvegardée connaît le geste, on ne le lui remontre pas.
+ */
+export function migrateProgress(raw: unknown, hasSave: boolean): Progress {
+  const p = (raw && typeof raw === 'object' ? raw : {}) as Partial<Progress>;
+  const done: Record<string, string> = {};
+  if (p.done && typeof p.done === 'object') for (const [k, v] of Object.entries(p.done)) if (typeof v === 'string') done[k] = v;
+  const v = typeof p.v === 'number' ? p.v : 1;
+  const guide = v >= 2 && typeof p.guide === 'boolean' ? p.guide : Object.keys(done).length > 0 || hasSave;
+  return { v: PROGRESS_VERSION, done, guide };
+}
+
 export function loadProgress(store: SlotStore): Progress {
+  const hasSave = SLOTS.some((slot) => store.getItem(key(slot)) !== null);
   try {
-    const p = JSON.parse(store.getItem('kevarche.progress') ?? '{}') as Partial<Progress>;
-    return { done: typeof p.done === 'object' && p.done ? p.done : {} };
+    return migrateProgress(JSON.parse(store.getItem('kevarche.progress') ?? '{}'), hasSave);
   } catch {
-    return { done: {} };
+    return migrateProgress({}, hasSave);
   }
 }
-export function saveProgress(store: SlotStore, p: Progress): void {
-  store.setItem('kevarche.progress', JSON.stringify(p));
+/** `v` et `guide` sont facultatifs à l'écriture : une progression sans eux est relue comme une v1. */
+export function saveProgress(store: SlotStore, p: Pick<Progress, 'done'> & Partial<Progress>): void {
+  store.setItem('kevarche.progress', JSON.stringify({ ...p, v: PROGRESS_VERSION }));
 }

@@ -7,12 +7,14 @@ import { medalFor } from '../core/objectives';
 import { newGame, runDays, tick } from '../core/sim';
 import { World } from '../core/world';
 import { Renderer } from '../render/renderer';
+import { Coach } from '../ui/coach';
 import { $ } from '../ui/dom';
 import { Hud } from '../ui/hud';
 import { Panels } from '../ui/panels';
 import { Screens } from '../ui/screens';
 import { Toolbar } from '../ui/toolbar';
 import { safeStore } from './storage';
+import { guideAccompli, guideStep, guideTrace } from './guide';
 import { bindInput } from './input';
 import { ToolController } from './tools';
 import type { ActionRetour, EtatRetour } from '../native/retour';
@@ -30,6 +32,7 @@ export class App {
   readonly panels: Panels;
   readonly screens: Screens;
   readonly tools: ToolController;
+  readonly coach = new Coach();
   speed = 1;
   playing = false;
   autoplay = false;
@@ -39,6 +42,9 @@ export class App {
   private uiTimer = 0;
   private demo = true;
   private endShown = false;
+  /** Premier geste guidé : fait une fois pour toutes (drapeau de la progression). */
+  private guideFait: boolean;
+  private guideDepart = { allees: 0, enclos: 0 };
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new Renderer(canvas);
@@ -47,8 +53,9 @@ export class App {
     this.toolbar = new Toolbar(() => this.world);
     this.panels = new Panels(() => this.world);
     this.screens = new Screens(this.store, () => loadProgress(this.store));
+    this.guideFait = loadProgress(this.store).guide;
     const ui = $('#ui');
-    ui.append(this.hud.root, this.panels.root, this.toolbar.root, this.screens.root);
+    ui.append(this.hud.root, this.panels.root, this.toolbar.root, this.coach.root, this.screens.root);
     this.audio.setMuted(this.store.getItem('kevarche.muted') === '1');
     this.hud.setMuted(this.audio.muted);
     this.wire();
@@ -141,6 +148,7 @@ export class App {
     this.playing = true;
     this.endShown = w.s.victory || w.s.gameOver;
     this.lastDay = w.day;
+    this.guideDepart = this.chantier(w);
     this.renderer.attach(w);
     this.renderer.cam.zoom *= 1.35;
     const ey = Math.floor(w.s.entrance / w.s.w);
@@ -246,6 +254,42 @@ export class App {
     }
   }
 
+  private chantier(w: World): { allees: number; enclos: number } {
+    let allees = 0;
+    for (const p of w.s.path) allees += p;
+    return { allees, enclos: w.s.enclosures.length };
+  }
+
+  /** Premier geste guidé : place la main et la cible, ou les retire une fois le geste fait. */
+  private guider(): void {
+    const w = this.world;
+    if (this.playing && !this.guideFait && guideAccompli(this.guideDepart, this.chantier(w))) {
+      this.guideFait = true;
+      try {
+        saveProgress(this.store, { ...loadProgress(this.store), guide: true });
+      } catch {
+        /* stockage plein : le guidage reviendra, rien de grave */
+      }
+    }
+    const step = this.playing ? guideStep({ fait: this.guideFait, ecran: this.screens.current, panneau: !!this.panels.current, cat: this.toolbar.cat, outil: this.tools.tool.kind }) : null;
+    const trace = step === 'tracer' ? guideTrace({ w: w.s.w, h: w.s.h, entrance: w.s.entrance, isPath: (x, y) => w.isPath(x, y), buildable: (x, y) => w.free(x, y) && w.walkable(x, y) }) : null;
+    if (!step || (step === 'tracer' && !trace)) {
+      this.coach.hide();
+      this.renderer.guide = null;
+      return;
+    }
+    const plancher = this.toolbar.root.getBoundingClientRect().top;
+    if (trace) {
+      const cam = this.renderer.cam;
+      const fin = trace.cells[trace.cells.length - 1] as [number, number];
+      this.renderer.guide = { tiles: trace.cells };
+      this.coach.show(step, plancher, { from: cam.toScreen(trace.from[0] + 0.5, trace.from[1] + 0.5), to: cam.toScreen(fin[0] + 0.5, fin[1] + 0.5) });
+    } else {
+      this.renderer.guide = { tiles: [] };
+      this.coach.show(step, plancher);
+    }
+  }
+
   /** Ce que voit le joueur (bouton retour du téléphone, voir native/retour.ts). */
   etatRetour(): EtatRetour {
     return { ecran: this.screens.current, panneau: !!this.panels.current, outil: this.tools.active };
@@ -303,6 +347,7 @@ export class App {
       cam.y = w.s.h * 0.5 + Math.cos(now / 11000) * 3;
     }
     this.renderer.ghost = this.tools.ghost;
+    this.guider();
     this.renderer.draw(w, now / 1000);
     this.audio.ambience(now / 1000, w.hour > 6 && w.hour < 20 && this.playing);
     this.uiTimer += dt;
@@ -334,7 +379,7 @@ export class App {
   /** Résumé pour les tests automatisés. */
   summary(): Record<string, unknown> {
     const s = this.world.s;
-    return { day: this.world.day, money: Math.round(s.money), pc: s.pc, rep: s.reputation, animals: s.animals.length, enclosures: s.enclosures.length, visitors: s.stats.visitorsTotal, victory: s.victory, gameOver: s.gameOver, scenario: s.scenario, park: s.parkName, quality: this.renderer.quality, lastMs: this.renderer.lastMs, playing: this.playing, ticksPerDay: TICKS_PER_DAY };
+    return { day: this.world.day, money: Math.round(s.money), pc: s.pc, rep: s.reputation, animals: s.animals.length, enclosures: s.enclosures.length, visitors: s.stats.visitorsTotal, victory: s.victory, gameOver: s.gameOver, scenario: s.scenario, park: s.parkName, quality: this.renderer.quality, lastMs: this.renderer.lastMs, playing: this.playing, ticksPerDay: TICKS_PER_DAY, guide: this.coach.step, guideFait: this.guideFait };
   }
 }
 
