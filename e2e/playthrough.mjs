@@ -191,6 +191,28 @@ try {
   await page.evaluate(() => { const k = window.__kevarche; const e = k.world.s.enclosures[0]; k.screenOf(e.x + 3, e.y + 3); k.app.renderer.cam.zoom = 1.9; });
   await shot(page, '07-reserve-grandie');
 
+  step('la réserve vit : pièces, naissance, bulles d’humeur');
+  await page.click('[data-testid=speed-0]');
+  await page.evaluate(() => {
+    const k = window.__kevarche;
+    const a = k.world.s.animals[0];
+    k.world.emit({ kind: 'naissance', x: a.x, y: a.y });
+    k.world.emit({ kind: 'billet', x: a.x + 2, y: a.y + 1, amount: 18 });
+    k.world.emit({ kind: 'billet', x: a.x + 2.2, y: a.y + 1.1, amount: 18 });
+  });
+  await page.waitForTimeout(450);
+  await page.screenshot({ path: join(out, '07b-la-reserve-vit.png') });
+  let fx = await page.evaluate(() => ({ ...window.__kevarche.app.renderer.fxStats, live: window.__kevarche.app.renderer.floaters.map((f) => f.text) }));
+  assert(fx.live.includes('Naissance !') && fx.live.includes('+36 €'), `bulles attendues : ${fx.live.join(', ')}`);
+  assert(fx.bursts > 0, 'gerbe de naissance');
+  let bubbles = 0;
+  for (let i = 0; i < 40 && !bubbles; i++) {
+    await page.waitForTimeout(200);
+    bubbles = await page.evaluate(() => window.__kevarche.app.renderer.fxStats.bubbles);
+  }
+  assert(bubbles > 0, 'aucune bulle d’humeur au-dessus des animaux');
+  await page.click('[data-testid=speed-1]');
+
   step('recharger la page et continuer');
   await page.evaluate(() => window.__kevarche.app.save('auto'));
   await page.reload();
@@ -234,6 +256,13 @@ try {
   await mp.evaluate(() => { window.__kevarche.autoplay(true); window.__kevarche.turbo(6); window.__kevarche.autoplay(false); });
   await mp.tap('[data-testid=cat-habitat]');
   await shot(mp, '12-mobile-outils');
+  const hud = await mp.evaluate(() => {
+    const c = document.querySelector('.chips');
+    const d = document.querySelector('[data-testid=brand-date]');
+    return { fits: c.scrollWidth <= c.clientWidth + 1, date: d && getComputedStyle(d).display !== 'none' ? d.textContent : '' };
+  });
+  assert(hud.fits, 'les compteurs débordent sur téléphone');
+  assert(/^J\d+ · /.test(hud.date), `date sous le nom de la réserve : « ${hud.date} »`);
   await mp.tap('[data-testid=cat-main]');
   const e = await mp.evaluate(() => { const k = window.__kevarche; const en = k.world.s.enclosures[0]; return k.screenOf(en.x + en.w / 2, en.y + en.h / 2, true); });
   await mp.touchscreen.tap(e.x, e.y);

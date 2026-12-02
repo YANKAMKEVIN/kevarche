@@ -116,6 +116,7 @@ export function dailyAnimals(w: World): void {
       baby.sex = w.rng.chance(0.5) ? 'M' : 'F';
       w.s.stats.births++;
       if (sp.status === 'VU' || sp.status === 'EN' || sp.status === 'CR') w.s.stats.birthsThreatened++;
+      w.emit({ kind: 'naissance', x: mother.x, y: mother.y });
       w.log(`Naissance ! ${mother.name} a donné naissance à ${baby.name} (${sp.name.toLowerCase()}).`, 'bon');
     }
     w.s.reputation = Math.min(5, w.s.reputation + 0.04);

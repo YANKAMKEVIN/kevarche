@@ -62,6 +62,11 @@ export class Audio {
   good(): void {
     [523, 659, 784].forEach((f, i) => this.tone(f, 0.25, 'sine', 0.12, 0, i * 0.09));
   }
+  /** Pièce discrète (gain à l'entrée ou en boutique). */
+  coin(): void {
+    this.tone(1568, 0.07, 'triangle', 0.05);
+    this.tone(2093, 0.12, 'triangle', 0.045, 0, 0.06);
+  }
   birth(): void {
     [659, 784, 988, 1319].forEach((f, i) => this.tone(f, 0.35, 'sine', 0.1, 0, i * 0.11));
   }

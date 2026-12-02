@@ -25,6 +25,8 @@ export class Hud {
   onDeclineRescue: () => void = () => {};
   onMute: () => void = () => {};
   speed = 1;
+  private lastMoney = -Infinity;
+  private bumpAt = -Infinity;
 
   constructor() {
     const chip = (k: string, ic: string, title: string): HTMLElement => {
@@ -39,7 +41,7 @@ export class Hud {
       speeds.append(b);
     });
     this.top.append(
-      h('div', { class: 'brand' }, h('b', { class: 'park' }, ''), h('small', { class: 'scen-name' }, '')),
+      h('div', { class: 'brand' }, h('b', { class: 'park' }, ''), h('small', { class: 'scen-name' }, ''), h('small', { class: 'brand-date', 'data-testid': 'brand-date' }, '')),
       h('div', { class: 'chips' }, chip('money', 'argent', 'Trésorerie'), chip('pc', 'feuille', 'Points de conservation'), chip('rep', 'etoile', 'Réputation'), chip('vis', 'visiteurs', 'Visiteurs présents'), chip('date', 'calendrier', 'Date')),
       speeds,
       h('button', { class: 'iconbtn mute', title: 'Son', 'data-testid': 'mute', html: icon('son'), onclick: () => this.onMute() }),
@@ -70,7 +72,19 @@ export class Hud {
     set('pc', fmt(s.pc));
     set('rep', `${fmt(s.reputation, 1)} ★`);
     set('vis', fmt(s.visitors.length));
-    set('date', `J${w.day + 1} · ${w.season} · ${Math.floor(w.hour)} h`);
+    const date = `J${w.day + 1} · ${w.season} · ${Math.floor(w.hour)} h`;
+    set('date', date);
+    const bd = $('.hud .brand-date') as HTMLElement | null;
+    if (bd && bd.textContent !== date) bd.textContent = date;
+    // Le compteur rebondit quand l'argent rentre (le gain « arrive » dans la caisse).
+    const money = this.chips.money;
+    if (money && s.money > this.lastMoney + 0.5 && this.lastMoney > -Infinity && performance.now() - this.bumpAt > 1200) {
+      this.bumpAt = performance.now();
+      money.classList.remove('bump');
+      void money.offsetWidth;
+      money.classList.add('bump');
+    }
+    this.lastMoney = s.money;
     this.speedBtns.forEach((b, i) => b.classList.toggle('on', i === this.speed));
     this.renderGoals(w);
     this.renderRescue(w);

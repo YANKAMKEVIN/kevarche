@@ -14,6 +14,8 @@ import { drawPerson } from './people';
 import { blit, SpriteCache } from './sprites';
 import { PAD, paintTerrain } from './terrain';
 import { drawEntrance } from './entrance';
+import { drawBubble, drawBurst } from './bubbles';
+import { bubbleAge, digest, emoteFor, popScale, type BurstKind } from './emotes';
 
 interface Drawable {
   d: number;
@@ -41,7 +43,42 @@ export class Renderer {
   selectedEnc = 0;
   selectedAnimal = 0;
   showGrid = false;
-  floaters: { x: number; y: number; text: string; t: number; col: string }[] = [];
+  floaters: { x: number; y: number; text: string; t: number; col: string; big?: boolean; lift?: number }[] = [];
+  private fxTick = 0;
+  /** Gerbes de particules en cours (naissance, arrivée, libération). */
+  bursts: { x: number; y: number; kind: BurstKind; t: number }[] = [];
+  /** Humeur récente des visiteurs (ravi ou déçu devant un enclos). */
+  moods = new Map<number, { mood: 'ravi' | 'decu'; t: number }>();
+  /** Compteurs de diagnostic (tests de bout en bout). */
+  fxStats = { floaters: 0, bursts: 0, moods: 0, bubbles: 0 };
+  /** Une pièce est apparue depuis la dernière lecture (son discret côté app). */
+  coinPending = false;
+
+  /** Vide la file d'évènements du monde et la transforme en bulles et gerbes. */
+  consume(w: World, time: number): void {
+    const jumped = w.s.tick - this.fxTick > 40;
+    this.fxTick = w.s.tick;
+    if (!w.fx.length) return;
+    // Avance rapide (des jours d'un coup) : on ne rejoue pas des centaines de bulles en vrac.
+    if (jumped) {
+      w.fx.length = 0;
+      return;
+    }
+    const d = digest(w.fx);
+    w.fx.length = 0;
+    for (const f of d.floaters) {
+      // Deux bulles au même endroit coup sur coup : la nouvelle se pose au-dessus.
+      const lift = this.floaters.filter((o) => time - o.t < 0.7 && Math.hypot(o.x - f.x, o.y - f.y) < 1.5).length;
+      this.floaters.push({ ...f, t: time, lift });
+    }
+    if (d.floaters.some((f) => f.text.endsWith('€'))) this.coinPending = true;
+    for (const b of d.bursts) this.bursts.push({ ...b, t: time });
+    for (const m of d.moods) this.moods.set(m.who, { mood: m.mood, t: time });
+    this.fxStats.floaters += d.floaters.length;
+    this.fxStats.bursts += d.bursts.length;
+    this.fxStats.moods += d.moods.length;
+    if (this.floaters.length > 14) this.floaters.splice(0, this.floaters.length - 14);
+  }
 
   constructor(readonly canvas: HTMLCanvasElement) {
     this.g = ctx2d(canvas);
@@ -73,6 +110,9 @@ export class Renderer {
   draw(w: World, time: number): void {
     const t0 = performance.now();
     const g = this.g;
+    this.consume(w, time);
+    let bubbles = 0;
+    const rich = this.quality === 'haute';
     const { cam } = this;
     const z = cam.zoom;
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
@@ -217,6 +257,14 @@ export class Renderer {
             g.textAlign = 'center';
             g.fillText('+', p.x, p.y - bh * z * 0.75);
           }
+          if (rich && z >= 0.8) {
+            const emo = emoteFor(a.welfare, a.sick);
+            const age = emo ? bubbleAge(time, a.id) : -1;
+            if (emo && age >= 0) {
+              drawBubble(g, p.x + 6 * z * s, p.y - bh * z * 0.72, z, popScale(age), emo);
+              bubbles++;
+            }
+          }
         },
       });
     }
@@ -225,7 +273,18 @@ export class Renderer {
       const p = cam.toScreen(v.x + ((v.look % 5) - 2) * 0.07, v.y + (((v.look >> 3) % 5) - 2) * 0.07);
       if (!visible(p.x, p.y)) continue;
       const phase = v.busy > 0 ? 0 : (time * 3 + v.id * 0.13) % 1;
-      list.push({ d: v.x + v.y, f: () => this.person(p.x, p.y, z, v.look, phase, undefined, v.look % 4 === 0) });
+      const mood = this.moods.get(v.id);
+      const mAge = mood ? time - mood.t : -1;
+      list.push({
+        d: v.x + v.y,
+        f: () => {
+          this.person(p.x, p.y, z, v.look, phase, undefined, v.look % 4 === 0);
+          if (mood && mAge < 1.8) {
+            drawBubble(g, p.x + 3 * z, p.y - 30 * z, z * 0.85, popScale(mAge, 1.8), mood.mood);
+            bubbles++;
+          }
+        },
+      });
     }
     for (const m of w.s.staff) {
       const p = cam.toScreen(m.x, m.y);
@@ -243,22 +302,33 @@ export class Renderer {
 
     drawOverlays(this, w, 'ciel', time);
 
-    // Bulles flottantes (+ €, naissances…).
+    // Gerbes (naissance, arrivée, libération).
+    this.bursts = this.bursts.filter((b) => time - b.t < 1.1);
+    for (const b of this.bursts) {
+      const p = cam.toScreen(b.x, b.y);
+      drawBurst(g, p.x, p.y, z, b.kind, time - b.t);
+    }
+    if (this.moods.size > 60) for (const [k, m] of this.moods) if (time - m.t > 2) this.moods.delete(k);
+
+    // Bulles flottantes (+ €, naissances…) : rebond à l'apparition, puis montée et fondu.
     this.floaters = this.floaters.filter((f) => time - f.t < 2.2);
     for (const f of this.floaters) {
       const p = cam.toScreen(f.x, f.y);
       const age = time - f.t;
-      g.globalAlpha = Math.max(0, 1 - age / 2.2);
-      g.font = `800 ${Math.round(13 * Math.max(0.8, z))}px Nunito, sans-serif`;
+      const pop = age < 0.35 ? popScale(age, 2.2) : 1;
+      g.globalAlpha = Math.max(0, Math.min(1, (2.2 - age) / 0.6));
+      g.font = `800 ${Math.round((f.big ? 17 : 13) * Math.max(0.8, z) * pop)}px Nunito, sans-serif`;
       g.textAlign = 'center';
       g.lineWidth = 3;
       g.strokeStyle = 'rgba(40,28,16,0.6)';
-      g.strokeText(f.text, p.x, p.y - 30 * z - age * 18);
+      const fy = p.y - 30 * z - age * 18 - (f.lift ?? 0) * 17 * Math.max(0.8, z);
+      g.strokeText(f.text, p.x, fy);
       g.fillStyle = f.col;
-      g.fillText(f.text, p.x, p.y - 30 * z - age * 18);
+      g.fillText(f.text, p.x, fy);
       g.globalAlpha = 1;
     }
 
+    this.fxStats.bubbles = bubbles;
     this.lastMs = performance.now() - t0;
     if (this.lastMs > 28) this.slowFrames++;
     else this.slowFrames = Math.max(0, this.slowFrames - 1);

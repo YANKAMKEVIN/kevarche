@@ -294,6 +294,7 @@ export function buyAnimal(w: World, encId: number): Result {
   w.s.pc -= cost.pc;
   w.spend(cost.money);
   const a = spawnAnimal(w, e, e.species);
+  w.emit({ kind: 'arrivee', x: a.x, y: a.y });
   w.log(`${a.name} (${sp.name.toLowerCase()}) arrive dans la réserve.`, 'bon');
   return { ok: true, id: a.id };
 }
@@ -324,6 +325,7 @@ export function releaseAnimal(w: World, id: number): Result {
   w.s.pc += v;
   w.s.reputation = Math.min(5, w.s.reputation + 0.12);
   w.s.stats.released++;
+  w.emit({ kind: 'liberte', x: a.x, y: a.y, amount: v });
   w.log(`${a.name} retrouve la vie sauvage ! +${v} points de conservation.`, 'bon');
   return OK;
 }

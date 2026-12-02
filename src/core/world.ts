@@ -4,6 +4,16 @@ import { DAYS_PER_SEASON, SEASONS, TICKS_PER_DAY, type Season } from './constant
 import { rngFromState, type Rng } from './rng';
 import type { Animal, Enclosure, GameState, Item, LogEntry } from './state';
 
+/** Un moment à mettre en scène : position en cases, montant éventuel, visiteur concerné. */
+export interface FxEvent {
+  kind: 'billet' | 'achat' | 'don' | 'naissance' | 'arrivee' | 'liberte' | 'ravi' | 'decu';
+  x: number;
+  y: number;
+  amount?: number;
+  /** Visiteur qui réagit (ravi, déçu). */
+  who?: number;
+}
+
 /** Façade autour de l'état : index spatiaux, calendrier, argent, journal. */
 export class World {
   readonly s: GameState;
@@ -17,6 +27,8 @@ export class World {
   terrainRev = 0;
   pathRev = 0;
   listeners: ((e: LogEntry) => void)[] = [];
+  /** Moments à montrer à l'écran (pièces, naissances, réactions) ; vidé par le rendu, jamais sauvegardé. */
+  fx: FxEvent[] = [];
 
   constructor(s: GameState) {
     this.s = s;
@@ -134,6 +146,11 @@ export class World {
   }
   newId(): number {
     return this.s.nextId++;
+  }
+  /** Signale un moment visible (sans effet sur la partie). */
+  emit(e: FxEvent): void {
+    this.fx.push(e);
+    if (this.fx.length > 80) this.fx.splice(0, this.fx.length - 80);
   }
   log(text: string, tone: LogEntry['tone'] = 'info'): void {
     const e: LogEntry = { day: this.day, text, tone };
