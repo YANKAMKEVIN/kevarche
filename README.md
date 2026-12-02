@@ -33,6 +33,16 @@ Ensuite il faut garder chaque espèce heureuse, accueillir les visiteurs et fair
 
 Le code : `src/game/guide.ts` (quoi désigner, module pur), `src/ui/coach.ts` (la main), `src/core/praise.ts` (les mots de fin, module pur), `src/core/campaign.ts`. Les contrôles : `tests/guide.test.ts`, `tests/praise.test.ts`, `tests/palette.test.ts` et le parcours `e2e/grille.mjs` (412 × 915 et 360 × 640), lancé par `npm run e2e` donc par la CI.
 
+## La réserve vit (v1.4)
+
+- **L'argent se voit rentrer** : « +18 € » doré qui monte à l'entrée à chaque billet, au-dessus des buvettes et boutiques à chaque achat, et quand un visiteur content laisse un don. Les gains voisins sont regroupés en une seule pièce, et le compteur de trésorerie rebondit quand la caisse se remplit (son de pièce discret, une fois toutes les 1,4 s au plus).
+- **Les moments rares se fêtent sur place** : « Naissance ! » en grand avec une gerbe de cœurs, « Bienvenue ! » et des étoiles à l'arrivée d'un animal, « Liberté ! » et des feuilles quand on en relâche un.
+- **On lit l'humeur d'un coup d'œil** : de temps en temps, une bulle au-dessus de chaque animal (cœur s'il est heureux, « ! » s'il va mal ou s'il est malade), décalée d'un animal à l'autre pour ne pas couvrir la carte. Les visiteurs réagissent devant les enclos (étoile s'ils sont ravis, « … » s'ils sont déçus). Toujours un symbole, jamais la couleur seule.
+- **Rien ne déborde** : au plus 10 bulles à la fois, les moments rares passent avant les pièces, une avance rapide ne rejoue pas des centaines de bulles, et les bulles des animaux se coupent en qualité basse.
+- **Téléphone** : la date passe sous le nom de la réserve, les quatre compteurs tiennent sur une ligne (la date était coupée).
+
+Le code : `src/render/emotes.ts` (module pur), `src/render/bubbles.ts` (dessin), la file `World.fx` remplie par le cœur (`emit`). Les contrôles : `tests/emotes.test.ts` et le parcours `e2e/playthrough.mjs`.
+
 ## Appli Android
 
 L'APK se télécharge depuis le téléphone : <https://github.com/yankamkevin/kevarche/releases/latest/download/kevarche.apk> (l'ouvrir, puis autoriser l'installation).

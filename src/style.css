@@ -71,6 +71,11 @@ body:not(.playing) .hud, body:not(.playing) .toolbar, body:not(.playing) .panel 
 .chip-rep .ico { color: #e8a93c; fill: #f6d27a; }
 .chip-vis .ico { color: var(--sky); }
 .chip-date .ico { color: var(--terra); }
+.brand .brand-date { display: none; color: var(--ink2); font-size: 0.78rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip-money.bump { animation: bump 0.42s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.chip-money.bump .ico { animation: coin 0.42s ease-out; }
+@keyframes bump { 0% { transform: scale(1); } 40% { transform: scale(1.1); background: #fff3c4; } 100% { transform: scale(1); } }
+@keyframes coin { 0% { transform: translateY(0) rotateY(0); } 50% { transform: translateY(-3px) rotateY(180deg); } 100% { transform: translateY(0) rotateY(360deg); } }
 .chip.warn { background: #fde4dc; color: var(--mauvais-ink); }
 .speeds { flex: 0 0 auto; display: flex; background: rgba(255, 255, 255, 0.55); border-radius: 12px; padding: 3px; gap: 2px; }
 .speed { width: 44px; height: 44px; border-radius: 9px; display: grid; place-items: center; color: var(--ink2); }
@@ -321,6 +326,10 @@ body[data-guide] .topbar, body[data-guide] .goals, body[data-guide] .tab:not(.gu
   .topbar > .mute { order: 4; }
   .chips::-webkit-scrollbar { display: none; }
   .chip { padding: 5px 9px; font-size: 0.82rem; }
+  /* Sur téléphone, la date passe sous le nom de la réserve : les quatre compteurs tiennent sur une ligne. */
+  .chip-date { display: none; }
+  .brand .scen-name { display: none; }
+  .brand .brand-date { display: block; }
   .goals { top: calc(124px + var(--safe-t)); left: 6px; width: min(260px, calc(100% - 12px)); padding: 4px 10px 6px; }
   .rescue { top: calc(186px + var(--safe-t)); bottom: auto; left: 6px; right: 6px; transform: none; max-width: none; flex-wrap: wrap; }
   .toolbar { bottom: calc(6px + var(--safe-b)); max-width: calc(100% - 12px); width: calc(100% - 12px); }

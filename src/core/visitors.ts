@@ -58,6 +58,7 @@ function admit(w: World): void {
   const t = entranceTile(w);
   const x = t % w.s.w;
   const y = Math.floor(t / w.s.w);
+  if (w.s.ticket > 0) w.emit({ kind: 'billet', x: x + 0.5, y: y + 0.5, amount: w.s.ticket });
   w.s.visitors.push({
     id: w.newId(),
     x: x + 0.5,
@@ -166,6 +167,8 @@ function arrive(w: World, v: Visitor, tile: number): void {
       const sp = e.species ? SPECIES[e.species] : undefined;
       v.thought = !sp || a === 0 ? 'Il n’y a rien à voir…' : e.welfare > 75 ? `Les ${sp.plural.toLowerCase()} ont l’air si heureux !` : e.welfare < 45 ? `Les ${sp.plural.toLowerCase()} ont l’air tristes.` : `Regarde, des ${sp.plural.toLowerCase()} !`;
       if (e.welfare < 45 && a > 0) v.happy -= 6;
+      if (a > 0 && e.welfare > 75) w.emit({ kind: 'ravi', x: v.x, y: v.y, who: v.id });
+      else if (a === 0 || e.welfare < 45) w.emit({ kind: 'decu', x: v.x, y: v.y, who: v.id });
       const signs = w.s.items.some((i) => i.type === 'panneau' && Math.abs(i.x - (tile % w.s.w)) + Math.abs(i.y - Math.floor(tile / w.s.w)) <= 3);
       if (signs) v.happy += 2;
     } else if (p.kind === 'item') {
@@ -179,7 +182,10 @@ function arrive(w: World, v: Visitor, tile: number): void {
         continue;
       }
       v.cash -= price;
-      if (price) w.earn(price);
+      if (price) {
+        w.earn(price);
+        w.emit({ kind: 'achat', x: v.x, y: v.y, amount: price });
+      }
       v.busy = 25;
       v.happy += 3 + (def.aura ?? 0);
       if (def.need === 'faim') v.hunger = 0;
@@ -209,6 +215,7 @@ function exit(w: World, v: Visitor): void {
     const d = Math.round(donation);
     w.earn(d);
     w.s.stats.donations += d;
+    w.emit({ kind: 'don', x: v.x, y: v.y, amount: d });
   }
   w.s.visitors = w.s.visitors.filter((o) => o !== v);
 }

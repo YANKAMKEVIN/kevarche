@@ -38,6 +38,7 @@ export class App {
   autoplay = false;
   private acc = 0;
   private last = 0;
+  private lastCoin = 0;
   private lastDay = -1;
   private uiTimer = 0;
   private demo = true;
@@ -349,6 +350,13 @@ export class App {
     this.renderer.ghost = this.tools.ghost;
     this.guider();
     this.renderer.draw(w, now / 1000);
+    if (this.renderer.coinPending) {
+      this.renderer.coinPending = false;
+      if (this.playing && sp <= 1 && now - this.lastCoin > 1400) {
+        this.lastCoin = now;
+        this.audio.coin();
+      }
+    }
     this.audio.ambience(now / 1000, w.hour > 6 && w.hour < 20 && this.playing);
     this.uiTimer += dt;
     if (this.playing && this.uiTimer > 0.25) {
