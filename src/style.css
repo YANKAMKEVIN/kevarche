@@ -376,3 +376,7 @@ body[data-guide] .topbar, body[data-guide] .goals, body[data-guide] .tab:not(.gu
   .title-head .credits { margin: 0; }
   .title-card .menu { flex: 0 0 auto; width: min(300px, 46%); }
 }
+
+/* Un jeu, pas une page web : glisser le doigt ne surligne pas le texte (les champs de saisie restent sélectionnables). */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; }

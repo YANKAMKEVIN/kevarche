@@ -157,6 +157,19 @@ async function parcours(vw, vh) {
   mesures.push(await lisible(page, 'jeu'));
   await page.tap('[data-testid=goals-head]');
   mesures.push(await lisible(page, 'objectifs dépliés'));
+  // Glisser ou tapoter sur les objectifs ne surligne pas le texte (c'est un jeu, pas une page web)
+  {
+    const objectif = page.locator('.goal em').first();
+    const r = await objectif.boundingBox();
+    await page.evaluate(() => window.getSelection()?.removeAllRanges());
+    await page.mouse.move(r.x + 2, r.y + r.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(r.x + r.width - 2, r.y + r.height * 3, { steps: 10 });
+    await page.mouse.up();
+    await objectif.click({ clickCount: 3 });
+    const surligne = await page.evaluate(() => window.getSelection()?.toString() ?? '');
+    assert(surligne === '', `${tag} : du texte se surligne au glisser (« ${surligne.slice(0, 60)} »)`);
+  }
   await page.tap('[data-testid=goals-head]');
   for (const cat of ['allee', 'enclos', 'terrain', 'habitat', 'visiteurs', 'deco']) {
     await page.tap(`[data-testid=cat-${cat}]`);
