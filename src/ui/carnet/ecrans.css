@@ -4,7 +4,7 @@
    un herbier : une planche par réserve, son étiquette, ses tampons.
    ========================================================================== */
 .screens.campaign, .screens.found, .screens.load, .screens.pause, .screens.end { background: rgba(46, 33, 20, 0.5); }
-.sheet { position: relative; width: min(980px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; padding: 18px 22px 24px 14px; rotate: -0.4deg; animation: rise 0.35s ease-out; }
+.sheet { position: relative; width: min(980px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; padding: 18px 22px 24px 14px; animation: rise 0.35s ease-out; }
 .sheet header { border-bottom: 3px double rgba(74, 53, 36, 0.6); padding-bottom: 4px; }
 .sheet header h2 { margin-right: auto; font-size: 1.9rem; line-height: 1.1; }
 .sheet .muted, .sheet .lead { color: var(--ink2); }

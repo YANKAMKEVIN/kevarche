@@ -23,8 +23,7 @@
 .rescue b { display: block; font-family: var(--main); font-weight: 700; font-size: 1.1rem; color: var(--terra-ink); }
 
 /* Notes : des bouts de papier arrachés au carnet, filet de couleur et symbole. */
-.toast { padding: 9px 13px; border-radius: 1px; background: var(--label); color: var(--ink); font-size: 0.9rem; font-weight: 700; box-shadow: 0 3px 10px rgba(46, 33, 20, 0.3); animation: tin 0.3s ease-out; border-left: 4px solid var(--gold); rotate: -0.6deg; transition: opacity 0.5s, transform 0.5s; }
-.toast:nth-child(even) { rotate: 0.5deg; }
+.toast { padding: 9px 13px; border-radius: 1px; background: var(--label); color: var(--ink); font-size: 0.9rem; font-weight: 700; box-shadow: 0 3px 10px rgba(46, 33, 20, 0.3); animation: tin 0.3s ease-out; border-left: 4px solid var(--gold); transition: opacity 0.5s, transform 0.5s; }
 .toast.bon { border-left-color: var(--herbier); }
 .toast.bon .toast-ico { color: var(--bon-ink); }
 .toast.mauvais { border-left-color: var(--terre); }
