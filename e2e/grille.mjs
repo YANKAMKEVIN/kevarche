@@ -10,6 +10,8 @@ import { launch, mesurer, ROOT, serve } from './grille-kit.mjs';
 const out = join(ROOT, 'e2e', 'out');
 mkdirSync(out, { recursive: true });
 const PORT = Number(process.env.E2E_PORT) || 4322;
+// Le verbe du carnet de naturaliste (src/ui/carnet/vocabulaire.ts) : on ne « joue » pas, on part en relevé.
+const VERBE = 'Partir en relevé';
 const TITRES = ['Réserve accomplie !', 'Mission réussie !', 'Quel beau refuge !', 'La nature te dit merci !', 'Une réserve modèle !', 'Pari gagné !', 'Chapeau bas !'];
 
 const step = (msg) => console.log(`▸ ${msg}`);
@@ -62,6 +64,34 @@ async function glisser(page, a, b, steps = 10) {
   await cdp.detach();
 }
 
+/**
+ * La page de garde du carnet : les entrées du menu (verbe, étiquettes), leur accessibilité (noms,
+ * focus clavier visible) et le mouvement signature (le tampon qui s'imprime), coupé en mouvement réduit.
+ */
+async function carnet(page, tag) {
+  step(`${tag} · carnet : entrées du menu, focus visible, tampon coupé en mouvement réduit`);
+  const entrees = await page.locator('.screens button').evaluateAll((els) => els.map((el) => ({ id: el.dataset.testid, nom: el.textContent.trim(), etiquette: el.classList.contains('btn') })));
+  assert(JSON.stringify(entrees.map((e) => e.id)) === JSON.stringify(['play', 'campaign', 'free']), `accueil : entrées inattendues ${JSON.stringify(entrees)}`);
+  assert(entrees[0].nom.startsWith(VERBE) && entrees[1].nom === 'Campagne' && entrees[2].nom === 'Réserve libre', `accueil : libellés ${entrees.map((e) => e.nom).join(' / ')}`);
+  assert(entrees.every((e) => e.etiquette), 'accueil : toutes les entrées sont des étiquettes');
+  assert((await page.locator('.title-head h1').textContent()) === 'Kevarche', 'le titre est écrit sur la page de garde');
+  assert((await page.locator('.title-head h1').evaluate((el) => getComputedStyle(el).fontFamily)).startsWith('Kalam'), 'le titre est lettré en Kalam');
+  assert(await page.evaluate(() => document.fonts.check('700 20px Kalam')), 'la police Kalam embarquée est chargée');
+  // Focus clavier : un trait terre cuite autour de l'étiquette.
+  await page.keyboard.press('Tab');
+  const focus = await page.evaluate(() => { const el = document.activeElement; const cs = getComputedStyle(el); return { id: el.dataset.testid, style: cs.outlineStyle, w: parseFloat(cs.outlineWidth) }; });
+  assert(focus.id === 'play' && focus.style === 'solid' && focus.w >= 2, `focus clavier peu visible : ${JSON.stringify(focus)}`);
+  // Le tampon est décoratif (lu nulle part) et s'imprime en boucle, en transform et opacity seulement.
+  const tampon = page.locator('.tampon-titre');
+  assert((await tampon.getAttribute('aria-hidden')) === 'true', 'le tampon est caché aux lecteurs d’écran');
+  const anim = await tampon.evaluate((el) => el.getAnimations().map((a) => ({ nom: a.animationName, fois: a.effect.getComputedTiming().iterations, props: [...new Set(a.effect.getKeyframes().flatMap((k) => Object.keys(k).filter((p) => !['offset', 'easing', 'composite', 'computedOffset'].includes(p))))] })));
+  assert(anim.length === 1 && anim[0].nom === 'imprime' && anim[0].fois === Infinity, `le tampon ne s'imprime pas en boucle : ${JSON.stringify(anim)}`);
+  assert(anim[0].props.every((p) => p === 'transform' || p === 'opacity'), `le tampon anime autre chose que transform et opacity : ${anim[0].props}`);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  assert((await tampon.evaluate((el) => el.getAnimations().length)) === 0, 'mouvement réduit : le tampon ne bouge plus');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+}
+
 async function parcours(vw, vh) {
   const tag = `${vw}x${vh}`;
   const ctx = await browser.newContext({ viewport: { width: vw, height: vh }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
@@ -81,7 +111,7 @@ async function parcours(vw, vh) {
   const hero = await grosBouton(page, '[data-testid=play]', 'accueil');
   const centre = ((hero.y + hero.height / 2) / vh) * 100;
   assert(centre >= 72 && centre <= 79, `accueil : gros bouton centré à ${centre.toFixed(1)} % de la hauteur (attendu 72 à 79 %)`);
-  assert((await page.textContent('[data-testid=play] b')) === 'Jouer', 'accueil : le gros bouton dit « Jouer »');
+  assert((await page.textContent('[data-testid=play] b')) === VERBE, `accueil : le gros bouton dit « ${VERBE} »`);
   assert((await page.locator('.screens .btn:not(.ghost)').count()) === 1, 'accueil : une seule couleur d’action (les autres boutons sont discrets)');
   assert((await page.locator('.screens button').count()) <= 4, 'accueil : pas plus de 4 boutons');
   assert((await page.locator('[data-testid=campaign]').count()) === 1, 'accueil : la campagne reste accessible');
@@ -283,6 +313,7 @@ async function parcours(vw, vh) {
   await np.waitForSelector('[data-testid=play]');
   mesures.push(await lisible(np, 'accueil'));
   await np.screenshot({ path: join(out, `grille-${tag}-0-accueil.png`) });
+  await carnet(np, tag);
   await neuf.close();
   const pire = Math.min(...mesures.map((m) => m.pire));
   console.log(`  ${tag} : titre en ${tTitre} ms, premier geste en ${(tGeste / 1000).toFixed(1)} s, ${touchers} toucher avant de jouer, gros bouton ${hero.width.toFixed(0)} × ${hero.height.toFixed(0)} à ${centre.toFixed(1)} % (${chrono.join(', ')} ms), contraste le plus faible ${pire}:1`);

@@ -45,7 +45,7 @@ export function drawEntrance(g: CanvasRenderingContext2D, x: number, y: number, 
   g.translate(cx, cy);
   g.rotate(Math.atan2(ry - ly, rx - lx));
   g.fillStyle = '#fff1d0';
-  g.font = '700 9px Fraunces, Georgia, serif';
+  g.font = '700 10px Kalam, Georgia, serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillText(name.toUpperCase().slice(0, 18), 0, 0);

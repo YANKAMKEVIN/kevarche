@@ -12,6 +12,9 @@ import { ctx2d, makeCanvas } from '../render/paint';
 import { clear, euro, h } from './dom';
 import { icon } from './icons';
 import { speciesThumb } from './thumbs';
+import { CARNET, MOTS, planche } from './carnet/vocabulaire';
+import { tampon } from './carnet/tampon';
+import { FOUGERE } from './carnet/croquis';
 
 const MEDAL: Record<string, string> = { or: '★ Médaille d’or', argent: '★ Médaille d’argent', bronze: '★ Médaille de bronze' };
 
@@ -78,21 +81,26 @@ export class Screens {
     const next = nextScenario(this.progress().done);
     const saved = SLOTS.some((slot) => slotInfo(this.store, slot));
     const hero = auto
-      ? h('button', { class: 'btn hero', 'data-testid': 'continue', onclick: () => this.onLoad('auto') }, h('b', {}, 'Continuer'), h('small', {}, `${auto.park} · jour ${auto.day + 1}`))
-      : h('button', { class: 'btn hero', 'data-testid': 'play', onclick: () => this.onNew(next.id, 'Kevarche') }, h('b', {}, 'Jouer'), h('small', {}, `Réserve ${scenarioRank(next.id)} · ${next.name}`));
+      ? h('button', { class: 'btn hero', 'data-testid': 'continue', onclick: () => this.onLoad('auto') }, h('b', {}, MOTS.reprendre), h('small', {}, `${auto.park} · jour ${auto.day + 1}`))
+      : h('button', { class: 'btn hero', 'data-testid': 'play', onclick: () => this.onNew(next.id, 'Kevarche') }, h('b', {}, MOTS.partir), h('small', {}, `Réserve ${scenarioRank(next.id)} · ${next.name}`));
     this.show('title', () => {},
       h('div', { class: 'title-card' },
-        h('div', { class: 'title-head' },
-          h('div', { class: 'logo' }, h('span', { class: 'logo-mark', html: icon('patte') }), h('h1', {}, 'KEVARCHE'), h('p', {}, 'La réserve des vents')),
+        // Page de garde du carnet de terrain : en-tête imprimé, titre à la main, croquis à l'encre et tampon.
+        h('div', { class: 'title-head page-carnet' },
+          h('p', { class: 'carnet-entete' }, h('span', {}, CARNET.entete), h('span', {}, CARNET.numero)),
+          h('div', { class: 'logo' }, h('h1', {}, 'Kevarche'), h('p', {}, 'La réserve des vents')),
           h('p', { class: 'tagline' }, 'Recueille, soigne, fais naître… et rends à la nature.'),
-          h('small', { class: 'credits' }, 'Un jeu de Kevin · 22 espèces · 6 réserves'),
+          h('p', { class: 'carnet-champ' }, h('span', {}, 'Observateur'), h('b', {}, CARNET.observateur)),
+          h('small', { class: 'credits' }, 'Relevés : 22 espèces · 6 réserves'),
+          h('span', { class: 'carnet-croquis', html: FOUGERE }),
+          tampon('Espèces', '22', 'recensées', 'terre', 'tampon-titre'),
         ),
         h('div', { class: 'menu' },
           hero,
           h('div', { class: 'title-links' },
-            h('button', { class: 'btn ghost small', 'data-testid': 'campaign', onclick: () => this.campaign() }, 'Campagne'),
-            h('button', { class: 'btn ghost small', 'data-testid': 'free', onclick: () => this.found(FREE_PLAY) }, 'Réserve libre'),
-            saved ? h('button', { class: 'btn ghost small', 'data-testid': 'load', onclick: () => this.loadMenu() }, 'Charger') : null,
+            h('button', { class: 'btn ghost small', 'data-testid': 'campaign', onclick: () => this.campaign() }, MOTS.campagne),
+            h('button', { class: 'btn ghost small', 'data-testid': 'free', onclick: () => this.found(FREE_PLAY) }, MOTS.libre),
+            saved ? h('button', { class: 'btn ghost small', 'data-testid': 'load', onclick: () => this.loadMenu() }, MOTS.charger) : null,
           ),
         ),
       ),
@@ -113,7 +121,7 @@ export class Screens {
       const medal = prog.done[sc.id];
       grid.append(h('button', { class: `scen${locked ? ' locked' : ''}`, style: `--accent:${sc.accent}`, 'data-testid': `scen-${sc.id}`, onclick: () => (locked ? undefined : this.found(sc)) },
         h('img', { src: img, alt: '' }),
-        h('span', { class: 'num' }, `${i + 1}`),
+        h('span', { class: 'num' }, planche(i + 1)),
         h('b', {}, sc.name),
         h('small', {}, sc.region),
         h('p', {}, locked ? 'Termine la réserve précédente pour débloquer celle-ci.' : sc.pitch),
@@ -133,7 +141,7 @@ export class Screens {
       sc.goals.length ? h('div', { class: 'brief' }, h('b', {}, 'Objectifs'), h('ul', {}, ...sc.goals.map((g) => h('li', {}, goalText(g))))) : null,
       h('div', { class: 'facts' }, h('span', {}, `Budget ${euro(sc.money)}`), h('span', {}, `${sc.pc} points de conservation`), h('span', {}, `${sc.species.length} espèces`), sc.goldDays ? h('span', {}, `Or en ${sc.goldDays} jours`) : null),
       h('label', { class: 'field' }, h('span', {}, 'Nom de ta réserve'), input),
-      h('button', { class: 'btn big', 'data-testid': 'start', onclick: () => this.onNew(sc.id, input.value.trim() || 'Kevarche') }, 'Ouvrir la réserve'),
+      h('button', { class: 'btn big', 'data-testid': 'start', onclick: () => this.onNew(sc.id, input.value.trim() || 'Kevarche') }, MOTS.fonder),
     ));
   }
 
@@ -155,7 +163,7 @@ export class Screens {
   pause(): void {
     this.show('pause', () => this.onResume(), h('div', { class: 'sheet narrow' },
       h('header', {}, h('h2', {}, 'Pause'), h('button', { class: 'iconbtn', title: 'Fermer', 'data-testid': 'screen-close', html: icon('fermer'), onclick: () => this.onResume() })),
-      h('button', { class: 'btn wide', 'data-testid': 'resume', onclick: () => this.onResume() }, 'Reprendre'),
+      h('button', { class: 'btn wide', 'data-testid': 'resume', onclick: () => this.onResume() }, MOTS.retour),
       h('button', { class: 'btn wide ghost', 'data-testid': 'saves', onclick: () => this.loadMenu(true) }, 'Sauvegarder / charger'),
       h('button', { class: 'btn wide ghost', 'data-testid': 'to-title', onclick: () => this.onQuit() }, 'Retour au titre'),
       h('p', { class: 'muted' }, 'Raccourcis : Espace pause, 1-3 vitesse, Échap annule l’outil, molette ou pincer pour zoomer.'),
@@ -193,6 +201,7 @@ export class Screens {
     let i = 0;
     this.show('end', () => this.onQuit(), h('div', { class: 'sheet narrow win file' },
       file(i++, h('div', { class: 'end-badge win' }, v.vedette ? h('img', { src: speciesThumb(v.vedette, 120), alt: SPECIES[v.vedette]?.name ?? '' }) : h('span', { html: icon('etoile') }))),
+      tampon('Réserve', '✓', 'recensée', 'herbier', 'tampon-fin'),
       file(i++, h('h2', { 'data-testid': 'end-title' }, v.titre)),
       file(i++, h('p', { class: 'lead', 'data-testid': 'end-feat' }, `${s.parkName} · ${v.exploit}`)),
       h('div', { class: 'stats' }, ...v.chiffres.map((c) => file(i++, h('div', {}, h('small', {}, c.label), h('b', {}, c.value))))),

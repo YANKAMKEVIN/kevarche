@@ -1,0 +1,69 @@
+/* ============================================================================
+   HUD : le carnet de bord sur le terrain. Bandeau de page réglée tenu par un
+   ruban, compteurs en tampons (tampons.css), onglets d'index pour les outils,
+   spécimens d'herbier dans le tiroir, fiches de carnet pour les panneaux.
+   ========================================================================== */
+.topbar { position: absolute; top: calc(10px + var(--safe-t)); left: 10px; right: 10px; display: flex; align-items: center; gap: 10px; padding: 7px 8px 7px 16px; --ruban-x: calc(100% - 34px); --ruban-l: 52px; --ruban-r: 8deg; }
+.topbar::before { top: -14px; }
+.brand .park { font-family: var(--main); font-weight: 700; font-size: 1.25rem; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.speeds { flex: 0 0 auto; display: flex; gap: 2px; padding: 2px; border-radius: 2px; background: var(--label); box-shadow: inset 0 0 0 1px rgba(74, 53, 36, 0.4); }
+.speed { width: 44px; height: 44px; border-radius: 2px; display: grid; place-items: center; color: var(--ink2); }
+.speed .ico { width: 16px; height: 16px; }
+.speed.on { background: var(--sage); color: #fbf3e0; box-shadow: inset 0 0 0 2px var(--sage), inset 0 0 0 3px rgba(251, 243, 224, 0.6); }
+
+/* Objectifs : une page du carnet, écrite à la main. */
+.goals { position: absolute; top: calc(78px + var(--safe-t)); left: 10px; width: 300px; padding: 6px 12px 10px; --ruban-x: 82%; --ruban-l: 46px; --ruban-r: 6deg; }
+.goals-head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 6px 0; font-family: var(--main); font-weight: 700; font-size: 1.05rem; }
+.goal { padding: 6px 0; border-top: 1px dashed rgba(74, 53, 36, 0.35); display: grid; gap: 4px; }
+.bar { border-radius: 1px; background: rgba(74, 53, 36, 0.14); }
+.bar i { border-radius: 1px; }
+
+/* Appel à l'aide : un télégramme épinglé, liseré terre cuite. */
+.rescue { position: absolute; top: calc(78px + var(--safe-t)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 14px; background: #f6e6d6; border-radius: 2px; box-shadow: inset 0 0 0 2px var(--terre), inset 0 0 0 4px #f6e6d6, inset 0 0 0 5px rgba(201, 103, 59, 0.5), var(--shadow); max-width: min(560px, calc(100% - 340px)); }
+.rescue b { display: block; font-family: var(--main); font-weight: 700; font-size: 1.1rem; color: var(--terra-ink); }
+
+/* Notes : des bouts de papier arrachés au carnet, filet de couleur et symbole. */
+.toast { padding: 9px 13px; border-radius: 1px; background: var(--label); color: var(--ink); font-size: 0.9rem; font-weight: 700; box-shadow: 0 3px 10px rgba(46, 33, 20, 0.3); animation: tin 0.3s ease-out; border-left: 4px solid var(--gold); rotate: -0.6deg; transition: opacity 0.5s, transform 0.5s; }
+.toast:nth-child(even) { rotate: 0.5deg; }
+.toast.bon { border-left-color: var(--herbier); }
+.toast.bon .toast-ico { color: var(--bon-ink); }
+.toast.mauvais { border-left-color: var(--terre); }
+.toast.mauvais .toast-ico { color: var(--mauvais-ink); }
+.toast.out { opacity: 0; transform: translateX(20px); }
+
+/* Outils : les onglets d'index du carnet, puis les spécimens d'herbier du tiroir. */
+.tabs { display: flex; gap: 3px; padding: 5px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.tab { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 64px; min-height: 48px; padding: 6px 8px 5px; border-radius: 2px 2px 0 0; color: var(--ink2); box-shadow: inset 0 -2px 0 rgba(74, 53, 36, 0.25); }
+.tab.on { background: var(--sage); color: #fbf3e0; box-shadow: inset 0 -2px 0 #34472b, inset 0 0 0 2px var(--sage), inset 0 0 0 3px rgba(251, 243, 224, 0.55); }
+.tab:not(.on):hover { background: var(--label); }
+.drawer { display: none; gap: 10px; padding: 12px 10px 10px; max-width: 100%; overflow-x: auto; scrollbar-width: thin; }
+.card { position: relative; flex: 0 0 auto; width: 96px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 6px 7px; border-radius: 1px; background: #f4ecd6; box-shadow: inset 0 0 0 1px rgba(74, 53, 36, 0.4), 0 2px 4px rgba(46, 33, 20, 0.18); text-align: center; }
+.card::before { content: ''; position: absolute; top: -5px; left: 50%; width: 34px; height: 11px; translate: -50% 0; rotate: -4deg; background: rgba(236, 214, 140, 0.75); pointer-events: none; }
+.card b { font-size: 0.78rem; line-height: 1.1; }
+.card small { font-size: 0.7rem; color: var(--ink2); padding: 0 4px; border-top: 1px solid rgba(74, 53, 36, 0.35); }
+.card.on { background: #e3ead0; box-shadow: inset 0 0 0 2.5px var(--sage), 0 2px 4px rgba(46, 33, 20, 0.18); }
+
+/* Panneaux : une fiche du carnet, tenue par un ruban. */
+.panel { position: absolute; top: calc(76px + var(--safe-t)); right: 10px; bottom: calc(96px + var(--safe-b)); width: 400px; display: flex; flex-direction: column; overflow: hidden; }
+.panel::before { position: absolute; top: -2px; left: 50%; translate: -50% 0; margin: 0; }
+.panel header { display: flex; align-items: center; gap: 8px; padding: 12px 12px 8px 18px; border-bottom: 3px double rgba(74, 53, 36, 0.55); background: var(--paper); }
+.panel header h2 { font-size: 1.4rem; margin-right: auto; }
+
+/* Consigne du premier geste : un papillon de carnet écrit à la main. */
+.coach-bulle { position: absolute; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); margin: 0; padding: 10px 16px 8px; border-radius: 1px; background: var(--label); color: var(--ink); font-family: var(--main); font-weight: 700; font-size: 1.05rem; text-align: center; box-shadow: inset 0 0 0 1px rgba(74, 53, 36, 0.45), var(--shadow); --ruban-l: 50px; }
+
+@media (max-width: 760px) {
+  .topbar { flex-wrap: wrap; gap: 6px; padding: 6px 6px 6px 12px; top: calc(6px + var(--safe-t)); left: 6px; right: 6px; }
+  .brand .park { font-size: 1.1rem; }
+  .speeds { order: 1; }
+  .chip { padding: 3px 7px; font-size: 0.82rem; }
+  .chip-date { display: none; }
+  .goals { top: calc(124px + var(--safe-t)); left: 6px; width: min(260px, calc(100% - 12px)); padding: 4px 10px 6px; }
+  .rescue { top: calc(186px + var(--safe-t)); bottom: auto; left: 6px; right: 6px; transform: none; max-width: none; flex-wrap: wrap; }
+  .tabs { width: 100%; justify-content: flex-start; }
+  .tab { min-width: 58px; padding: 8px 4px 6px; }
+  .drawer { width: 100%; }
+  .card { width: 82px; }
+  .panel { left: 6px; right: 6px; width: auto; top: auto; bottom: calc(80px + var(--safe-b)); max-height: 62vh; }
+  .toast { padding: 7px 11px; font-size: 0.78rem; }
+}

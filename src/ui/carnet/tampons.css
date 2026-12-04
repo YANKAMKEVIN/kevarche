@@ -1,0 +1,53 @@
+/* ============================================================================
+   Tampons d'espèces recensées : un cercle encré, deux lignes d'en-tête et un
+   chiffre au centre. Le texte est porté par les pseudo-éléments (décor
+   aria-hidden). Le mouvement signature : le tampon se relève et s'imprime à
+   nouveau sur la page, toutes les 7 s (transform et opacity seulement).
+   ========================================================================== */
+.tampon { --encre: #a0451f; position: absolute; display: grid; place-items: center; width: 92px; height: 92px; border-radius: 50%; border: 3px solid var(--encre); color: var(--encre); opacity: 0.86; rotate: -12deg; pointer-events: none; font-family: Nunito, system-ui, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; }
+.tampon::before, .tampon::after { position: absolute; left: 0; right: 0; text-align: center; font-size: 0.6rem; font-weight: 900; }
+.tampon::before { content: attr(data-haut); top: 13px; }
+.tampon::after { content: attr(data-bas); bottom: 13px; }
+.tampon .tampon-m { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; border: 1.5px dashed var(--encre); }
+.tampon .tampon-m::before { content: attr(data-milieu); font-family: var(--main); font-weight: 700; font-size: 1.7rem; line-height: 1; letter-spacing: 0; padding-top: 4px; }
+.encre-herbier { --encre: #3f5a32; }
+.encre-sepia { --encre: var(--ink); }
+.encre-terre { --encre: #a0451f; }
+.tampon-titre { animation: imprime 7s ease-in-out 1.2s infinite; transform-origin: 50% 60%; }
+@keyframes imprime {
+  0%, 80% { transform: none; opacity: 0.86; }
+  85% { transform: translate(4px, -12px) scale(1.16) rotate(4deg); opacity: 0.2; }
+  90% { transform: scale(0.94); opacity: 1; }
+  94% { transform: scale(1.02); opacity: 0.9; }
+  100% { transform: none; opacity: 0.86; }
+}
+/* Fin de partie : un seul coup de tampon. */
+.tampon-fin { position: relative; margin: -34px 0 0 calc(50% + 14px); width: 76px; height: 76px; animation: frappe 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) 0.4s both; }
+.tampon-fin .tampon-m { width: 52px; height: 52px; }
+.tampon-fin::before { top: 9px; font-size: 0.5rem; }
+.tampon-fin::after { bottom: 9px; font-size: 0.5rem; }
+.tampon-fin .tampon-m::before { font-size: 1.3rem; }
+@keyframes frappe { from { transform: scale(1.6); opacity: 0; } }
+
+/* Compteurs du carnet de bord : de petits tampons rectangulaires, encrés de travers. */
+.chip { display: flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 3px; border: 1.5px solid currentColor; background: rgba(239, 229, 204, 0.55); color: var(--ink); font-weight: 800; font-size: 0.92rem; white-space: nowrap; rotate: -1.2deg; }
+.chip:nth-child(even) { rotate: 1deg; }
+.chip .ico { width: 17px; height: 17px; }
+.chip-money .ico { color: #8a5a10; }
+.chip-pc { color: var(--bon-ink); }
+.chip-rep { color: var(--terra-ink); }
+.chip-rep .ico { fill: rgba(201, 103, 59, 0.35); }
+.chip-vis { color: #2f4e6a; }
+.chip-date { color: var(--ink2); }
+.chip.warn { background: #fde4dc; color: var(--mauvais-ink); }
+
+/* Médailles de la campagne : des tampons rectangulaires posés sur la planche. */
+.medal { position: absolute; top: 16px; right: 16px; font-style: normal; font-size: 0.75rem; font-weight: 900; padding: 3px 9px; border-radius: 3px; border: 2px solid currentColor; background: rgba(244, 236, 214, 0.9); rotate: 4deg; text-transform: uppercase; letter-spacing: 0.04em; }
+.m-or { color: #6b4e0e; }
+.m-argent { color: #4f5a60; }
+.m-bronze { color: #8a4a22; }
+.m-verrou { color: var(--ink2); border-style: dashed; rotate: -3deg; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tampon, .tampon-titre, .tampon-fin { animation: none !important; }
+}
