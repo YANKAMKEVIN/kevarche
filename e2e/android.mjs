@@ -55,9 +55,9 @@ try {
   check(true, `appli ouverte et écran titre affiché en ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   check(await page.evaluate(() => window.__kevarche.world.s.animals.length > 5), 'la réserve de démonstration vit derrière le titre');
   // Charge les polices depuis les fichiers de l'appli (elles ne sont lues qu'à leur premier usage).
-  await page.evaluate(() => Promise.all(['800 20px Fraunces', '700 20px Nunito'].map((f) => document.fonts.load(f))).then(() => document.fonts.ready)).catch(() => {});
+  await page.evaluate(() => Promise.all(['700 20px Kalam', '700 20px Nunito'].map((f) => document.fonts.load(f))).then(() => document.fonts.ready)).catch(() => {});
   check(
-    await page.evaluate(() => ['Fraunces', 'Nunito'].every((n) => [...document.fonts].some((f) => f.family.replace(/"/g, '') === n && f.status === 'loaded'))),
+    await page.evaluate(() => ['Kalam', 'Nunito'].every((n) => [...document.fonts].some((f) => f.family.replace(/"/g, '') === n && f.status === 'loaded'))),
     'polices embarquées chargées (hors ligne)',
   );
   check(await page.evaluate(() => window.Capacitor?.isNativePlatform() && document.documentElement.classList.contains('natif')), 'pont natif Capacitor actif');

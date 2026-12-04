@@ -112,7 +112,9 @@ jobs:
           # d'un enclos affichait ses vignettes d'espèces.
           ram-size: 6144M
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          # Rendu logiciel dans l'invité (comme Rempart) : swiftshader_indirect fait tomber l'émulateur
+          # en cours de parcours, environ une fois sur trois sur main et plus souvent avec l'habillage du carnet.
+          emulator-options: -no-window -gpu guest -noaudio -no-boot-anim -camera-back none
           script: npm run mobile:test -- kevarche-debug.apk
       - name: Captures et journal
         if: always()
