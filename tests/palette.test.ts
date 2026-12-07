@@ -5,7 +5,9 @@ import { GHOST } from '../src/render/overlay';
 import { TON } from '../src/ui/hud';
 import { type Deficiency, type Rgb, contrast, deltaE, hex, simulate } from './support/vision';
 
-const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
+// Le style de base, puis l'habillage « carnet de naturaliste » (un fichier par composant).
+const CARNET = ['matiere', 'etiquettes', 'tampons', 'hud', 'ecrans', 'titre'];
+const css = [new URL('../src/style.css', import.meta.url), ...CARNET.map((f) => new URL(`../src/ui/carnet/${f}.css`, import.meta.url))].map((u) => readFileSync(u, 'utf8')).join('\n');
 const token = (name: string): Rgb => {
   const m = css.match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`));
   if (!m) throw new Error(`jeton introuvable : ${name}`);
@@ -14,8 +16,8 @@ const token = (name: string): Rgb => {
 const CVD: Deficiency[] = ['protanopie', 'deutéranopie', 'tritanopie'];
 
 describe('palette : lisibilité', () => {
-  it('les encres tiennent 4,5:1 sur le papier (brun sur crème, jamais noir sur blanc)', () => {
-    for (const bg of ['paper', 'paper2'] as const) {
+  it('les encres tiennent 4,5:1 sur le papier (sépia sur papier de carnet, jamais noir sur blanc)', () => {
+    for (const bg of ['paper', 'paper2', 'carnet', 'label'] as const) {
       for (const fg of ['ink', 'ink2', 'terra-ink', 'bon-ink', 'mauvais-ink'] as const) {
         expect(contrast(token(fg), token(bg)), `${fg} sur ${bg}`).toBeGreaterThanOrEqual(4.5);
       }
@@ -24,9 +26,9 @@ describe('palette : lisibilité', () => {
     expect(css).not.toMatch(/--ink:\s*#000(000)?\b/i);
   });
 
-  it('une seule couleur d’action : le texte crème tient 4,5:1 sur le vert sauge', () => {
-    expect(contrast(hex('#fff8ea'), token('sage'))).toBeGreaterThanOrEqual(4.5);
-    expect(css).toMatch(/\.btn \{[^}]*background: var\(--sage\)/);
+  it('une seule couleur d’action : le texte crème tient 4,5:1 sur le vert herbier', () => {
+    expect(contrast(hex('#fbf3e0'), token('sage'))).toBeGreaterThanOrEqual(4.5);
+    expect(css).toMatch(/\.btn \{[^}]*background: var\(--sage\)[^}]*color: #fbf3e0/);
     expect(css).toMatch(/\.btn\.hero \{[^}]*font-size: 1\.3rem[^}]*text-shadow/);
   });
 

@@ -1,0 +1,52 @@
+/* ============================================================================
+   Écran titre : la page de garde du carnet de terrain, scotchée de travers
+   au-dessus de la réserve qui vit. En-tête imprimé, titre écrit à la main en
+   Kalam, champ « Observateur » rempli à l'encre verte, croquis de fougère à
+   l'encre sépia et tampon « espèces recensées » qui s'imprime de temps en temps.
+   ========================================================================== */
+.screens.title { background: radial-gradient(ellipse at 50% 60%, rgba(46, 33, 20, 0) 35%, rgba(46, 33, 20, 0.4) 100%); place-items: center start; padding-left: max(16px, 6vw); }
+.title-card { width: min(440px, 100%); display: grid; gap: 22px; }
+.page-carnet { position: relative; padding: 14px 18px 18px 14px; text-align: left; rotate: -1deg; animation: rise 0.6s ease-out; --ruban-x: 18%; --ruban-r: -7deg; }
+.page-carnet::after { content: ''; position: absolute; top: -8px; right: 6px; width: 56px; height: 20px; rotate: 32deg; background: linear-gradient(90deg, rgba(228, 204, 132, 0.25), rgba(236, 214, 140, 0.7) 14%, rgba(236, 214, 140, 0.66) 86%, rgba(228, 204, 132, 0.25)); pointer-events: none; }
+.carnet-entete { display: flex; justify-content: space-between; margin: 0 0 6px; padding-bottom: 3px; border-bottom: 1.5px solid var(--ink); color: var(--ink2); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; }
+.logo { display: flex; flex-direction: column; align-items: flex-start; }
+.logo h1 { font-size: clamp(2.9rem, 13vw, 3.9rem); font-weight: 700; color: var(--ink); line-height: 1; margin-top: 4px; }
+.logo p { font-family: var(--main); color: var(--terra-ink); font-size: 1.2rem; margin: 0; }
+.tagline { color: var(--ink2); margin: 6px 0 8px; max-width: calc(100% - 92px); line-height: 1.35; }
+.carnet-champ { display: flex; align-items: baseline; gap: 8px; margin: 0; max-width: calc(100% - 100px); color: var(--ink2); font-size: 0.82rem; font-weight: 800; }
+.carnet-champ b { flex: 1; font-family: var(--main); font-size: 1.15rem; color: var(--bon-ink); border-bottom: 1.5px dotted var(--ink2); line-height: 1.2; }
+.credits { display: block; max-width: calc(100% - 96px); margin: 6px 0 0; color: var(--ink2); font-size: 0.78rem; font-weight: 700; }
+.carnet-croquis { position: absolute; top: 34px; right: 14px; width: 66px; color: rgba(74, 53, 36, 0.72); rotate: 14deg; pointer-events: none; }
+.carnet-croquis svg { display: block; width: 100%; height: auto; }
+.tampon-titre { right: 10px; bottom: 10px; width: 86px; height: 86px; }
+.tampon-titre .tampon-m { width: 60px; height: 60px; }
+.title .menu { justify-items: start; }
+.title-links { justify-content: flex-start; }
+
+/* Portrait : la page de garde en haut, la réserve qui vit au milieu, la grande étiquette sous le
+   pouce (centrée à 75,5 % de la hauteur), les étiquettes discrètes en bas. */
+@media (max-width: 760px) and (orientation: portrait) {
+  .screens.title { display: block; padding: 0; }
+  .title .title-card, .title .menu { display: contents; }
+  .title-head { position: absolute; top: calc(18px + var(--safe-t)); left: 12px; right: 14px; }
+  .title .btn.hero { position: absolute; top: 75.5%; left: 50%; width: min(320px, calc(100% - 48px)); margin: 0; translate: -50% -50%; }
+  .title .title-links { position: absolute; left: 12px; right: 12px; bottom: calc(18px + var(--safe-b)); flex-wrap: nowrap; gap: 8px; }
+  .title .title-links .btn { flex: 1 1 0; min-width: 0; padding: 8px 6px 8px 22px; font-size: 0.85rem; white-space: nowrap; }
+  .title .title-links .btn::after { left: 8px; }
+  .title .title-links .btn:nth-child(2) { rotate: 1deg; }
+  .title .title-links .btn:nth-child(odd) { rotate: -1deg; }
+}
+
+/* Téléphone tenu à l'horizontale : la page à gauche, les étiquettes à droite, tout tient. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .screens.title { place-items: center; padding: 10px 16px; }
+  .title-card { display: flex; align-items: center; gap: 26px; width: min(720px, 100%); }
+  .title-head { flex: 1 1 0; min-width: 0; padding: 10px 16px 12px 12px; }
+  .title-head .logo h1 { font-size: 2.6rem; }
+  .title-head .tagline { margin: 4px 0 4px; font-size: 0.9rem; }
+  .title-head .carnet-croquis { width: 50px; top: 26px; }
+  .title-head .tampon-titre { width: 78px; height: 78px; right: 12px; bottom: 8px; }
+  .title-head .tampon-titre .tampon-m { width: 54px; height: 54px; }
+  .title-card .menu { flex: 0 0 auto; width: min(300px, 44%); justify-items: stretch; }
+  .title-card .menu .btn.hero { width: 100%; }
+}

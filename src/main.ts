@@ -1,9 +1,15 @@
-import '@fontsource/fraunces/600.css';
-import '@fontsource/fraunces/800.css';
+import './fonts/kalam.css';
 import '@fontsource/nunito/600.css';
 import '@fontsource/nunito/700.css';
 import '@fontsource/nunito/800.css';
 import './style.css';
+// Habillage « carnet de naturaliste » : un module par composant.
+import './ui/carnet/matiere.css';
+import './ui/carnet/etiquettes.css';
+import './ui/carnet/tampons.css';
+import './ui/carnet/hud.css';
+import './ui/carnet/ecrans.css';
+import './ui/carnet/titre.css';
 import { App } from './game/app';
 import { serialize } from './core/save';
 import { slots } from './core/bot';
