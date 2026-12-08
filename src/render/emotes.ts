@@ -15,6 +15,8 @@ export interface FloaterSpec {
   col: string;
   /** Plus gros pour les moments rares (naissance, libération). */
   big: boolean;
+  /** Somme gagnée, pour les pièces « +N € » (elles volent ensuite jusqu'à la caisse). */
+  amount?: number;
 }
 
 export interface BurstSpec {
@@ -101,7 +103,7 @@ export function digest(events: readonly FxEvent[], max = 10): { floaters: Floate
     floaters.push({ x: b.x, y: b.y, text: b.n > 1 ? `${b.n} naissances !` : 'Naissance !', col: PINK, big: true });
     bursts.push({ x: b.x, y: b.y, kind: 'coeurs' });
   }
-  for (const p of pots) floaters.push({ x: p.x, y: p.y, text: moneyText(p.sum), col: GOLD, big: false });
+  for (const p of pots) floaters.push({ x: p.x, y: p.y, text: moneyText(p.sum), col: GOLD, big: false, amount: p.sum });
   // Les moments rares d'abord : on coupe les pièces si la place manque.
   return { floaters: floaters.slice(0, max), bursts: bursts.slice(0, 6), moods: moods.slice(0, 8) };
 }

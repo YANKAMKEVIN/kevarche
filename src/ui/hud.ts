@@ -135,6 +135,16 @@ export class Hud {
     );
   }
 
+  /** Une pièce volante arrive dans la caisse : le compteur rebondit (sans attendre la mise à jour du HUD). */
+  bumpMoney(): void {
+    const money = this.chips.money;
+    if (!money || performance.now() - this.bumpAt < 220) return;
+    this.bumpAt = performance.now();
+    money.classList.remove('bump');
+    void money.offsetWidth;
+    money.classList.add('bump');
+  }
+
   toast(e: LogEntry | string, tone: LogEntry['tone'] = 'info'): void {
     const text = typeof e === 'string' ? e : e.text;
     const t = typeof e === 'string' ? tone : e.tone;
