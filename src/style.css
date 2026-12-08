@@ -250,3 +250,8 @@ body[data-guide] .topbar, body[data-guide] .goals, body[data-guide] .tab:not(.gu
 /* Un jeu, pas une page web : glisser le doigt ne surligne pas le texte (les champs de saisie restent sélectionnables). */
 body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 input, textarea, [contenteditable] { -webkit-user-select: text; user-select: text; }
+
+/* Le gain vole jusqu'à la caisse (version 1.6) : pièces d'or au-dessus de la carte, sous les fenêtres. */
+#ui > .coin-flights { position: absolute; inset: 0; pointer-events: none; z-index: 2; overflow: hidden; }
+.coin-fly { position: absolute; left: 0; top: 0; width: 30px; height: 30px; margin: -15px 0 0 -15px; filter: drop-shadow(0 2px 2px rgba(60, 36, 8, 0.45)); will-change: transform; }
+.coin-fly svg { display: block; width: 100%; height: 100%; }

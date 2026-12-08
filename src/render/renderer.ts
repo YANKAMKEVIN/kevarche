@@ -15,7 +15,7 @@ import { blit, SpriteCache } from './sprites';
 import { PAD, paintTerrain } from './terrain';
 import { drawEntrance } from './entrance';
 import { drawBubble, drawBurst } from './bubbles';
-import { bubbleAge, digest, emoteFor, popScale, type BurstKind } from './emotes';
+import { bubbleAge, digest, emoteFor, moneyText, popScale, type BurstKind } from './emotes';
 
 interface Drawable {
   d: number;
@@ -43,7 +43,7 @@ export class Renderer {
   selectedEnc = 0;
   selectedAnimal = 0;
   showGrid = false;
-  floaters: { x: number; y: number; text: string; t: number; col: string; big?: boolean; lift?: number }[] = [];
+  floaters: { x: number; y: number; text: string; t: number; col: string; big?: boolean; lift?: number; amount?: number }[] = [];
   private fxTick = 0;
   /** Gerbes de particules en cours (naissance, arrivée, libération). */
   bursts: { x: number; y: number; kind: BurstKind; t: number }[] = [];
@@ -53,6 +53,8 @@ export class Renderer {
   fxStats = { floaters: 0, bursts: 0, moods: 0, bubbles: 0 };
   /** Une pièce est apparue depuis la dernière lecture (son discret côté app). */
   coinPending = false;
+  /** Gains à faire voler jusqu'à la caisse (position sur la carte et somme), vidés par l'app. */
+  coinSpawns: { x: number; y: number; amount: number }[] = [];
 
   /** Vide la file d'évènements du monde et la transforme en bulles et gerbes. */
   consume(w: World, time: number): void {
@@ -67,11 +69,21 @@ export class Renderer {
     const d = digest(w.fx);
     w.fx.length = 0;
     for (const f of d.floaters) {
+      // Recettes au même endroit coup sur coup : une seule pièce dont la somme grimpe (pas de colonne de « +12 € »).
+      const pot = f.amount ? this.floaters.find((o) => o.amount && time - o.t < 0.9 && Math.hypot(o.x - f.x, o.y - f.y) < 1.5) : undefined;
+      if (pot && f.amount) {
+        pot.amount = (pot.amount ?? 0) + f.amount;
+        pot.text = moneyText(pot.amount);
+        pot.t = time;
+        continue;
+      }
       // Deux bulles au même endroit coup sur coup : la nouvelle se pose au-dessus.
       const lift = this.floaters.filter((o) => time - o.t < 0.7 && Math.hypot(o.x - f.x, o.y - f.y) < 1.5).length;
       this.floaters.push({ ...f, t: time, lift });
     }
     if (d.floaters.some((f) => f.text.endsWith('€'))) this.coinPending = true;
+    for (const f of d.floaters) if (f.amount) this.coinSpawns.push({ x: f.x, y: f.y, amount: f.amount });
+    if (this.coinSpawns.length > 8) this.coinSpawns.splice(0, this.coinSpawns.length - 8);
     for (const b of d.bursts) this.bursts.push({ ...b, t: time });
     for (const m of d.moods) this.moods.set(m.who, { mood: m.mood, t: time });
     this.fxStats.floaters += d.floaters.length;
@@ -257,11 +269,11 @@ export class Renderer {
             g.textAlign = 'center';
             g.fillText('+', p.x, p.y - bh * z * 0.75);
           }
-          if (rich && z >= 0.8) {
+          if (rich && z >= 0.45) {
             const emo = emoteFor(a.welfare, a.sick);
             const age = emo ? bubbleAge(time, a.id) : -1;
             if (emo && age >= 0) {
-              drawBubble(g, p.x + 6 * z * s, p.y - bh * z * 0.72, z, popScale(age), emo);
+              drawBubble(g, p.x + 6 * z * s, p.y - bh * z * 0.72, Math.max(0.85, z), popScale(age), emo);
               bubbles++;
             }
           }

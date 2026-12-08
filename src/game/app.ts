@@ -10,6 +10,7 @@ import { Renderer } from '../render/renderer';
 import { Coach } from '../ui/coach';
 import { $ } from '../ui/dom';
 import { Hud } from '../ui/hud';
+import { CoinFlights, shouldFly } from '../ui/coins';
 import { Panels } from '../ui/panels';
 import { Screens } from '../ui/screens';
 import { Toolbar } from '../ui/toolbar';
@@ -28,6 +29,11 @@ export class App {
   readonly audio = new Audio();
   readonly store = safeStore();
   readonly hud = new Hud();
+  /** Pièces qui volent de la carte jusqu'au compteur de trésorerie. */
+  readonly coins = new CoinFlights(
+    () => this.hud.root.querySelector('[data-testid="chip-money"]'),
+    () => this.hud.bumpMoney(),
+  );
   readonly toolbar: Toolbar;
   readonly panels: Panels;
   readonly screens: Screens;
@@ -56,7 +62,7 @@ export class App {
     this.screens = new Screens(this.store, () => loadProgress(this.store));
     this.guideFait = loadProgress(this.store).guide;
     const ui = $('#ui');
-    ui.append(this.hud.root, this.panels.root, this.toolbar.root, this.coach.root, this.screens.root);
+    ui.append(this.coins.layer, this.hud.root, this.panels.root, this.toolbar.root, this.coach.root, this.screens.root);
     this.audio.setMuted(this.store.getItem('kevarche.muted') === '1');
     this.hud.setMuted(this.audio.muted);
     this.wire();
@@ -322,6 +328,22 @@ export class App {
     this.hud.update(this.world);
   }
 
+  /** Les gains de la carte s'envolent vers la caisse (pas en pause, en avance rapide ni en mouvements réduits). */
+  private flyCoins(sp: number): void {
+    const spawns = this.renderer.coinSpawns;
+    if (!spawns.length) return;
+    this.renderer.coinSpawns = [];
+    if (!this.playing || this.demo) return;
+    const cam = this.renderer.cam;
+    const r = this.renderer.canvas.getBoundingClientRect();
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    for (const c of spawns) {
+      const p = cam.toScreen(c.x, c.y);
+      const from = { x: r.x + p.x, y: r.y + p.y - 30 * cam.zoom };
+      if (shouldFly(from, innerWidth, innerHeight, sp, reduced)) this.coins.launch(from, c.amount);
+    }
+  }
+
   private frame(now: number): void {
     const dt = Math.min(0.1, (now - (this.last || now)) / 1000);
     this.last = now;
@@ -350,6 +372,7 @@ export class App {
     this.renderer.ghost = this.tools.ghost;
     this.guider();
     this.renderer.draw(w, now / 1000);
+    this.flyCoins(sp);
     if (this.renderer.coinPending) {
       this.renderer.coinPending = false;
       if (this.playing && sp <= 1 && now - this.lastCoin > 1400) {

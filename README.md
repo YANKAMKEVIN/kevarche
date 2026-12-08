@@ -57,6 +57,17 @@ L'interface est fabriquée avec ce dont parle le jeu : le carnet de terrain d'un
 
 Le code : `src/ui/carnet/` (un fichier par composant d'habillage : `matiere.css`, `etiquettes.css`, `tampons.css`, `hud.css`, `ecrans.css`, `titre.css`, plus `vocabulaire.ts`, `tampon.ts`, `croquis.ts`). Les contrôles : `tests/carnet.test.ts`, `tests/palette.test.ts` et l'étape « carnet » de `e2e/grille.mjs` (entrées du menu, focus clavier, tampon coupé en mouvement réduit).
 
+## Le gain vole jusqu'à la caisse (v1.6)
+
+- **On voit d'où vient l'argent** : à chaque recette (billets, buvettes, boutiques, dons), des pièces d'or quittent la carte, montent en arc et plongent dans le compteur de trésorerie, qui rebondit à leur arrivée. Il y a une pièce pour un billet et jusqu'à cinq pour une grosse recette, au plus 14 en vol.
+- **Plus de colonne de « +12 € »** : des recettes au même endroit coup sur coup ne font qu'une pièce, dont la somme grimpe.
+- **Humeur lisible au zoom du téléphone** : les bulles cœur et « ! » des animaux s'affichent dès le zoom par défaut du téléphone, à une taille lisible (avant, il fallait zoomer).
+- Pas de vol en pause, en avance très rapide, hors écran ni en mouvements réduits.
+
+![Avant / après : le gain vole jusqu'à la caisse](docs/captures/caisse-avant-apres.webp)
+
+Le code : `src/ui/coins.ts` (courbes pures et couche de pièces). Les contrôles : `tests/coins.test.ts` et l'étape « le gain vole jusqu'à la caisse » de `e2e/playthrough.mjs`.
+
 ## Appli Android
 
 L'APK se télécharge depuis le téléphone : <https://github.com/yankamkevin/kevarche/releases/latest/download/kevarche.apk> (l'ouvrir, puis autoriser l'installation).

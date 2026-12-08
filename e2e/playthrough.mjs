@@ -213,6 +213,21 @@ try {
   assert(bubbles > 0, 'aucune bulle d’humeur au-dessus des animaux');
   await page.click('[data-testid=speed-1]');
 
+  step('le gain vole jusqu’à la caisse');
+  const vol0 = await page.evaluate(() => {
+    const k = window.__kevarche;
+    const a = k.world.s.animals[0];
+    k.screenOf(Math.floor(a.x), Math.floor(a.y));
+    k.world.emit({ kind: 'billet', x: a.x, y: a.y, amount: 120 });
+    return k.app.coins.launched;
+  });
+  await page.waitForTimeout(250);
+  const enVol = await page.evaluate(() => window.__kevarche.app.coins.inFlight);
+  assert(enVol >= 3, `une recette de 120 € devrait lancer 3 pièces (en vol : ${enVol})`);
+  await page.waitForTimeout(1300);
+  const vol = await page.evaluate(() => ({ launched: window.__kevarche.app.coins.launched, inFlight: window.__kevarche.app.coins.inFlight }));
+  assert(vol.launched >= vol0 + 3 && vol.inFlight === 0, `pièces arrivées dans la caisse (${JSON.stringify(vol)})`);
+
   step('recharger la page et continuer');
   await page.evaluate(() => window.__kevarche.app.save('auto'));
   await page.reload();
