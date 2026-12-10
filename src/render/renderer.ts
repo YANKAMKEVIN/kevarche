@@ -15,6 +15,7 @@ import { blit, SpriteCache } from './sprites';
 import { PAD, paintTerrain } from './terrain';
 import { drawEntrance } from './entrance';
 import { drawBubble, drawBurst } from './bubbles';
+import { FEU_S, drawFeu } from './fete';
 import { bubbleAge, digest, emoteFor, moneyText, popScale, type BurstKind } from './emotes';
 
 interface Drawable {
@@ -47,6 +48,8 @@ export class Renderer {
   private fxTick = 0;
   /** Gerbes de particules en cours (naissance, arrivée, libération). */
   bursts: { x: number; y: number; kind: BurstKind; t: number }[] = [];
+  /** Feux d'artifice de la fête de victoire (t peut être dans le futur : départ différé). */
+  feux: { x: number; y: number; col: string; t: number }[] = [];
   /** Humeur récente des visiteurs (ravi ou déçu devant un enclos). */
   moods = new Map<number, { mood: 'ravi' | 'decu'; t: number }>();
   /** Compteurs de diagnostic (tests de bout en bout). */
@@ -319,6 +322,13 @@ export class Renderer {
     for (const b of this.bursts) {
       const p = cam.toScreen(b.x, b.y);
       drawBurst(g, p.x, p.y, z, b.kind, time - b.t);
+    }
+    // Feux d'artifice de la fête de victoire, par-dessus tout le reste.
+    this.feux = this.feux.filter((f) => time - f.t < FEU_S);
+    for (const f of this.feux) {
+      if (time < f.t) continue;
+      const p = cam.toScreen(f.x, f.y);
+      drawFeu(g, p.x, p.y, z, f.col, time - f.t);
     }
     if (this.moods.size > 60) for (const [k, m] of this.moods) if (time - m.t > 2) this.moods.delete(k);
 

@@ -19,6 +19,7 @@ import { guideAccompli, guideStep, guideTrace } from './guide';
 import { bindInput } from './input';
 import { ToolController } from './tools';
 import type { ActionRetour, EtatRetour } from '../native/retour';
+import { type FeteEnCours, lancerFete } from './fete';
 
 const SPEEDS = [0, 1, 3, 8];
 
@@ -49,6 +50,8 @@ export class App {
   private uiTimer = 0;
   private demo = true;
   private endShown = false;
+  /** Fête de victoire en cours (banderole, feux), avant la carte. */
+  private fete: FeteEnCours | null = null;
   /** Premier geste guidé : fait une fois pour toutes (drapeau de la progression). */
   private guideFait: boolean;
   private guideDepart = { allees: 0, enclos: 0 };
@@ -150,6 +153,7 @@ export class App {
   }
 
   start(w: World): void {
+    this.fete?.finir();
     this.world = w;
     this.demo = false;
     this.playing = true;
@@ -404,13 +408,17 @@ export class App {
     }
     this.setSpeed(0);
     this.save('auto');
-    this.screens.end(w);
+    if (!w.s.victory) return this.screens.end(w);
+    this.fete = lancerFete(w, this.renderer, this.audio, () => {
+      this.fete = null;
+      if (this.world === w) this.screens.end(w);
+    });
   }
 
   /** Résumé pour les tests automatisés. */
   summary(): Record<string, unknown> {
     const s = this.world.s;
-    return { day: this.world.day, money: Math.round(s.money), pc: s.pc, rep: s.reputation, animals: s.animals.length, enclosures: s.enclosures.length, visitors: s.stats.visitorsTotal, victory: s.victory, gameOver: s.gameOver, scenario: s.scenario, park: s.parkName, quality: this.renderer.quality, lastMs: this.renderer.lastMs, playing: this.playing, ticksPerDay: TICKS_PER_DAY, guide: this.coach.step, guideFait: this.guideFait };
+    return { day: this.world.day, money: Math.round(s.money), pc: s.pc, rep: s.reputation, animals: s.animals.length, enclosures: s.enclosures.length, visitors: s.stats.visitorsTotal, victory: s.victory, gameOver: s.gameOver, scenario: s.scenario, park: s.parkName, quality: this.renderer.quality, lastMs: this.renderer.lastMs, playing: this.playing, fete: this.fete !== null, ticksPerDay: TICKS_PER_DAY, guide: this.coach.step, guideFait: this.guideFait };
   }
 }
 

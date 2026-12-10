@@ -182,7 +182,14 @@ try {
   s = await summary(page);
   assert(s.victory, `pas de victoire (jour ${s.day})`);
   await page.evaluate(() => window.__kevarche.autoplay(false));
+  step('la fête de la réserve : banderole, feux d’artifice, puis la carte');
+  await page.waitForSelector('[data-testid=fete]', { timeout: 5000 });
+  assert(!(await page.$('[data-testid=end-title]')), 'la fête passe avant la carte de victoire');
+  assert((await summary(page)).fete === true, 'la fête est en cours');
+  await page.waitForTimeout(1000);
+  await shot(page, '05b-fete');
   await page.waitForSelector('[data-testid=keep-playing]', { timeout: 5000 });
+  assert(!(await page.$('[data-testid=fete]')), 'la banderole s’efface quand la carte arrive');
   await page.waitForTimeout(2600); // l'écran de victoire arrive en file : on attend qu'il soit complet
   await shot(page, '06-victoire');
   await page.click('[data-testid=keep-playing]');
