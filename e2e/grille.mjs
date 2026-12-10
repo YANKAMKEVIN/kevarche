@@ -257,7 +257,14 @@ async function parcours(vw, vh) {
   await page.evaluate(() => window.__kevarche.autoplay(true));
   for (let i = 0; i < 30 && !(await summary(page)).victory; i++) await page.evaluate(() => window.__kevarche.turbo(3));
   await page.evaluate(() => window.__kevarche.autoplay(false));
-  await page.waitForSelector('[data-testid=end-title]', { timeout: 8000 });
+  // La fête passe d'abord (1,5 à 2,5 s) mais ne bloque pas la main : un toucher l'abrège.
+  await page.waitForSelector('[data-testid=fete]', { timeout: 8000 });
+  await page.waitForTimeout(500);
+  await shot('3b-fete');
+  const avantToucher = Date.now();
+  await page.touchscreen.tap(vw / 2, vh * 0.55);
+  await page.waitForSelector('[data-testid=end-title]', { timeout: 1500 });
+  assert(Date.now() - avantToucher < 1200, 'un toucher abrège la fête');
   const titre = await page.textContent('[data-testid=end-title]');
   assert(TITRES.includes(titre), `titre de victoire inattendu : « ${titre} »`);
   const exploit = await page.textContent('[data-testid=end-feat]');

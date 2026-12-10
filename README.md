@@ -68,6 +68,20 @@ Le code : `src/ui/carnet/` (un fichier par composant d'habillage : `matiere.css`
 
 Le code : `src/ui/coins.ts` (courbes pures et couche de pièces). Les contrôles : `tests/coins.test.ts` et l'étape « le gain vole jusqu'à la caisse » de `e2e/playthrough.mjs`.
 
+## La fête de la réserve (v1.7)
+
+À la victoire, la carte ne recouvre plus tout de suite la réserve. Il y a d'abord une fête de 2,4 secondes :
+
+- une banderole de carnet « Réserve recensée ! » se tamponne au-dessus de la carte ;
+- la caméra glisse pour cadrer tous les enclos ;
+- des feux d'artifice partent de l'entrée puis d'enclos en enclos, sur une petite fanfare ;
+- les notifications se taisent ;
+- la carte de victoire arrive ensuite.
+
+Un toucher abrège la fête, qui ne bloque jamais la main. En mouvements réduits, seule la banderole reste, sans caméra ni feux. Les calculs (cadre, glissement, salves, étincelles) sont dans `src/render/fete.ts` et testés dans `tests/fete.test.ts`, l'orchestration est dans `src/game/fete.ts`. Le parcours et la grille vérifient l'ordre (la fête, puis la carte) et l'abrègement par un toucher.
+
+![Avant / après : la fête de la réserve](docs/captures/tour3-fete.webp)
+
 ## Appli Android
 
 L'APK se télécharge depuis le téléphone : <https://github.com/yankamkevin/kevarche/releases/latest/download/kevarche.apk> (l'ouvrir, puis autoriser l'installation).

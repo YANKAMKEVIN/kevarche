@@ -67,6 +67,11 @@ export class Audio {
     this.tone(1568, 0.07, 'triangle', 0.05);
     this.tone(2093, 0.12, 'triangle', 0.045, 0, 0.06);
   }
+  /** Fanfare de la fête de victoire : un arpège qui monte, puis un pétillement par feu d'artifice. */
+  fete(delais: readonly number[]): void {
+    [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.45, 'triangle', 0.1, 0, i * 0.12));
+    delais.forEach((d, i) => this.tone(1800 + (i % 4) * 220, 0.14, 'sine', 0.05, -900, d + 0.35));
+  }
   birth(): void {
     [659, 784, 988, 1319].forEach((f, i) => this.tone(f, 0.35, 'sine', 0.1, 0, i * 0.11));
   }
