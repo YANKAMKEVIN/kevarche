@@ -1,4 +1,5 @@
 import { BIOMES, type BiomeId } from '../data/biomes';
+import { hasPlanche, plancheUrl } from '../data/planches';
 import { SPECIES } from '../data/species';
 import { ANIMAL_SCALE, drawAnimal } from '../render/animals';
 import { drawItem } from '../render/items';
@@ -70,6 +71,7 @@ function opaqueBox(g: CanvasRenderingContext2D, S: number): { x: number; y: numb
 
 /** Portrait d'une espèce sur un fond peint. */
 export function speciesThumb(id: string, size = 96): string {
+  if (hasPlanche(id)) return plancheUrl(import.meta.env.BASE_URL, id);
   const sp = SPECIES[id];
   return render(`s:${id}:${size}`, size, size, (g) => {
     if (!sp) return;
