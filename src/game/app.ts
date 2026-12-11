@@ -20,6 +20,7 @@ import { bindInput } from './input';
 import { ToolController } from './tools';
 import type { ActionRetour, EtatRetour } from '../native/retour';
 import { type FeteEnCours, lancerFete } from './fete';
+import { Ouverture } from './ouverture';
 
 const SPEEDS = [0, 1, 3, 8];
 
@@ -52,6 +53,7 @@ export class App {
   private endShown = false;
   /** Fête de victoire en cours (banderole, feux), avant la carte. */
   private fete: FeteEnCours | null = null;
+  private ouverture: Ouverture | null = null;
   /** Premier geste guidé : fait une fois pour toutes (drapeau de la progression). */
   private guideFait: boolean;
   private guideDepart = { allees: 0, enclos: 0 };
@@ -71,7 +73,7 @@ export class App {
     this.wire();
     bindInput(canvas, this.renderer.cam, {
       toolActive: () => this.playing && this.tools.active,
-      down: (x, y) => this.tools.down(this.cell(x, y)),
+      down: (x, y) => { this.finirOuverture(); this.tools.down(this.cell(x, y)); },
       move: (x, y) => this.tools.move(this.cell(x, y)),
       up: (x, y) => this.tools.up(this.cell(x, y)),
       tap: (x, y) => this.tap(x, y),
@@ -161,11 +163,9 @@ export class App {
     this.lastDay = w.day;
     this.guideDepart = this.chantier(w);
     this.renderer.attach(w);
-    this.renderer.cam.zoom *= 1.35;
-    const ey = Math.floor(w.s.entrance / w.s.w);
-    this.renderer.cam.x = 7;
-    this.renderer.cam.y = ey + 1;
-    this.renderer.cam.clamp();
+    // Travelling d'ouverture : de la vue d'ensemble vers l'entrée, en plan rapproché sur téléphone.
+    const reduit = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.ouverture = Ouverture.lancer(this.renderer.cam, Math.floor(w.s.entrance / w.s.w), w.s.enclosures, reduit, performance.now());
     w.listeners.push((e) => {
       this.hud.toast(e);
       if (e.text.startsWith('Naissance')) this.audio.birth();
@@ -271,6 +271,12 @@ export class App {
     return { allees, enclos: w.s.enclosures.length };
   }
 
+  /** Termine le travelling d'ouverture (toucher sur la carte, premier tracé guidé). */
+  finirOuverture(): void {
+    this.ouverture?.finir(this.renderer.cam);
+    this.ouverture = null;
+  }
+
   /** Premier geste guidé : place la main et la cible, ou les retire une fois le geste fait. */
   private guider(): void {
     const w = this.world;
@@ -290,6 +296,7 @@ export class App {
       return;
     }
     const plancher = this.toolbar.root.getBoundingClientRect().top;
+    if (trace) this.finirOuverture();
     if (trace) {
       const cam = this.renderer.cam;
       const fin = trace.cells[trace.cells.length - 1] as [number, number];
@@ -373,6 +380,7 @@ export class App {
       cam.x = w.s.w * 0.32 + Math.sin(now / 9000) * 4;
       cam.y = w.s.h * 0.5 + Math.cos(now / 11000) * 3;
     }
+    if (this.ouverture && !this.ouverture.avance(this.renderer.cam, now)) this.ouverture = null;
     this.renderer.ghost = this.tools.ghost;
     this.guider();
     this.renderer.draw(w, now / 1000);

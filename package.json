@@ -1,6 +1,6 @@
 {
   "name": "kevarche",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "private": true,
   "description": "Kevarche — gérer une réserve naturelle : recueillir, soigner, faire naître et relâcher des animaux",
   "type": "module",

@@ -157,6 +157,9 @@ async function parcours(vw, vh) {
   await page.touchscreen.tap(p.x, p.y);
   await page.waitForFunction(() => window.__kevarche.summary().guide === 'tracer');
   chrono.push(`outil ${Date.now() - debut}`);
+  // Plan d'ouverture : sur téléphone, la caméra s'est rapprochée (cases assez grandes pour le doigt).
+  const zoom = await page.evaluate(() => window.__kevarche.app.renderer.cam.zoom);
+  if (vw < 700) assert(zoom * 32 >= 22, `plan d'ouverture trop lointain sur téléphone (demi-case ${(zoom * 32).toFixed(1)} px)`);
 
   // Étape 3 : glisser depuis l'entrée, là où la main le montre.
   await main();
